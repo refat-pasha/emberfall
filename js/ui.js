@@ -395,7 +395,7 @@ const UI = {
     ctx.globalAlpha = 1;
   },
 
-  // ---------- shop (Ferra's Forge) ----------
+  // ---------- shop (Bram's Forge) ----------
   shop(ctx, game) {
     ctx.fillStyle = "rgba(8,6,12,0.68)";
     ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
@@ -589,7 +589,23 @@ const UI = {
   },
 
   cropIcon(ctx, key, cx, cy) {
-    if (key === "ember") {
+    if (key === "dewleaf") {
+      // Dewleaf: a pair of teal leaves with a dew drop
+      ctx.strokeStyle = "#5fae8a";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 9);
+      ctx.quadraticCurveTo(cx - 4, cy, cx - 8, cy - 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 9);
+      ctx.quadraticCurveTo(cx + 4, cy, cx + 8, cy - 3);
+      ctx.stroke();
+      ctx.fillStyle = "#7af2dc";
+      ctx.beginPath(); ctx.arc(cx, cy - 6, 2.4, 0, 7); ctx.fill();
+      ctx.fillStyle = "#e8fff8";
+      ctx.beginPath(); ctx.arc(cx - 1, cy - 7, 0.9, 0, 7); ctx.fill();
+    } else if (key === "ember") {
       ctx.fillStyle = "#e0483c";
       ctx.beginPath(); ctx.ellipse(cx, cy + 4, 4, 5, 0, 0, 7); ctx.fill();
       ctx.fillStyle = "#4f9436";

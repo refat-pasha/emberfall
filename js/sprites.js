@@ -743,7 +743,27 @@ const Sprites = {
       ctx.fillRect(cx - 1, base - 3, 2, 2);
       return;
     }
-    if (type === "ember") {
+    if (type === "dewleaf") {
+      // Dewleaf: low glossy teal leaves with a dew bead
+      const grow = stage === 2 ? 1 : 0.55 + stage * 0.2;
+      ctx.strokeStyle = "#4f9c78";
+      ctx.lineWidth = 2.4;
+      const leaves = stage === 2 ? 5 : 3;
+      for (let i = 0; i < leaves; i++) {
+        const a = -Math.PI / 2 + (i - (leaves - 1) / 2) * 0.5;
+        const lx = cx + Math.cos(a) * 9 * grow, ly = base - Math.sin(-a) * 6 * grow - 4 * grow;
+        ctx.beginPath();
+        ctx.moveTo(cx, base);
+        ctx.quadraticCurveTo((cx + lx) / 2 + sway, (base + ly) / 2, lx, ly);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#7af2dc";
+      ctx.beginPath(); ctx.arc(cx + sway * 0.6, base - 12 * grow, 2, 0, 7); ctx.fill();
+      if (stage === 2) {
+        ctx.fillStyle = "#e8fff8";
+        ctx.beginPath(); ctx.arc(cx - 1 + sway * 0.6, base - 13 * grow, 0.9, 0, 7); ctx.fill();
+      }
+    } else if (type === "ember") {
       // emberroot: green fronds, red tuber when mature
       const fronds = stage === 2 ? 5 : 3;
       ctx.strokeStyle = "#4f9436";

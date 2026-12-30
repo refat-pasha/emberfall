@@ -570,7 +570,7 @@ const Game = {
     this.save();
   },
 
-  // ------------------------------------------------ shop (Ferra's Forge)
+  // ------------------------------------------------ shop (Bram's Forge)
   SHOP_ITEMS: [
     {
       id: "potion", name: "Potion",
@@ -959,9 +959,9 @@ const Game = {
 
   // ------------------------------------------------ farming
   plantSeed(plot) {
-    const owned = ["ember", "pump", "sun"].filter((k) => this.player.seeds[k] > 0);
+    const owned = ["dewleaf", "ember", "pump", "sun"].filter((k) => this.player.seeds[k] > 0);
     if (owned.length === 0) {
-      this.toast("No seeds. Ferra sells them at the forge.", "#cfc6b0");
+      this.toast("No seeds. Bram sells them at the forge.", "#cfc6b0");
       return;
     }
     if (owned.length === 1) { this.doPlant(plot, owned[0]); return; }

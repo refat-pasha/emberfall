@@ -581,6 +581,38 @@ ok(Game.questTargetNear(Game.questTarget()) === true, "in the arena: hints suppr
 Game.player.x = World.px(8); Game.player.y = World.px(30);
 ok(Game.questTargetNear(Game.questTarget()) === false, "at the cavern entrance: hints return");
 
+section("dewleaf starter planting (screenshot regression)");
+Game.startNew();
+ok(Game.player.seeds.dewleaf === 2 && Game.player.seedCount === 2, "starts with 2 Dewleaf seeds (HUD shows seeds 2)");
+const dewPlot = Game.area.farm[0];
+Game.player.x = World.px(dewPlot.tx); Game.player.y = World.px(dewPlot.ty) + 26;
+const dewPrompt = Game.nearestInteractable();
+ok(dewPrompt && dewPrompt.label.includes("Plant"), "plant prompt appears with only Dewleaf seeds");
+dewPrompt.act(); // must NOT say "No seeds" — with a single seed type it plants directly
+ok(Game.state === "play", "Dewleaf plants directly (no no-seeds toast, no chooser needed)");
+// chooser: dewleaf is the only type -> plants directly
+ok(dewPlot.crop && dewPlot.crop.type === "dewleaf" && Game.player.seeds.dewleaf === 1, "Dewleaf planted, seed count drops to 1");
+ok(Game.state === "play", "planter closes after planting dewleaf");
+// grow + harvest the starter crop
+Game.clock.t = 0.9999;
+frames(10);
+ok(dewPlot.crop.daysLeft === 0, "dewleaf matures after 1 day");
+Game.player.x = World.px(dewPlot.tx); Game.player.y = World.px(dewPlot.ty) + 26;
+const dewHarvest = Game.nearestInteractable();
+ok(dewHarvest && dewHarvest.label.includes("Harvest"), "harvest prompt on mature dewleaf");
+const dewCoins = Game.player.coins;
+dewHarvest.act();
+ok(Game.player.coins > dewCoins && !dewPlot.crop, "dewleaf harvest pays out and clears the plot");
+ok(Game.player.essence >= 1, "harvest grants Essence");
+// truly zero seeds -> the (renamed) toast fires
+Game.player.seeds = { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
+ok(Game.player.seedCount === 0, "seed counter reads zero after spending everything");
+const emptyPlot = Game.area.farm[1];
+Game.player.x = World.px(emptyPlot.tx); Game.player.y = World.px(emptyPlot.ty) + 26;
+const emptyPrompt = Game.nearestInteractable();
+ok(!emptyPrompt || !emptyPrompt.label.includes("Plant"), "no plant prompt with zero seeds");
+ok(Game.questText() !== undefined, "sanity");
+
 section("day/night cycle");
 Game.startNew();
 ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");
@@ -601,6 +633,7 @@ section("farming");
 Game.startNew();
 ok(Game.area.farm && Game.area.farm.length >= 10, "farm plots exist in the village garden");
 const plot = Game.area.farm[0];
+Game.player.seeds.dewleaf = 0; // spend the starter gift: isolate emberroot for this fixture
 Game.player.seeds.ember = 2;
 Game.player.x = World.px(plot.tx); Game.player.y = World.px(plot.ty) + 26;
 const pit2 = Game.nearestInteractable();
