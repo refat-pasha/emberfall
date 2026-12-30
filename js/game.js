@@ -385,7 +385,7 @@ const Game = {
       case 0: return ch + "Talk to Elder Rowan (beacon)";
       case 1: return ch + `Slay Dusk vermin (${Math.min(5, this.quest.slimeKills)}/5)`;
       case 2: return ch + "Iron Key \u2014 Deepwood, north";
-      case 3: return ch + "Defeat the Stone Warden";
+      case 3: return ch + "Warden — Ember Cavern, east";
       case 4: return ch + "Shard \u2192 the beacon";
       case 5: return "Roads Beyond \u2014 the lattice stirs (freeplay)";
     }
@@ -404,6 +404,7 @@ const Game = {
     if (!qt) return false;
     const p = this.player;
     if (!p) return false;
+    if (qt.area !== this.areaId) return false; // never "arrived" in another area
     if (qt.zone) {
       const tx = World.tileOf(p.x), ty = World.tileOf(p.y);
       return tx >= qt.zone.x0 && tx <= qt.zone.x1 && ty >= qt.zone.y0 && ty <= qt.zone.y1;
@@ -1502,6 +1503,9 @@ const Game = {
     if (this.player) light(this.player.x, this.player.y - 10, 285, false);
     // cavern torches
     for (const tor of this.area.torches) light(World.px(tor.tx), World.px(tor.ty) + 10, 160, true);
+    // the Stone Warden burns with ember light — visible through the dark
+    const bossL = this.enemies.find((e) => e.type === "golem" && !e.dead);
+    if (bossL) light(bossL.x, bossL.y - 24, 150, true);
     // overworld at night: house windows + shrine (radius grows with beacon tier)
     if (this.areaId === "overworld") {
       for (const nl of this.area.nightLights) light(nl.x, nl.y, 120, false);

@@ -524,6 +524,33 @@ Game.enterArea("cavern", "fromOverworld");
 qt = Game.questTarget();
 ok(qt && qt.area === Game.areaId, "marker visible while standing in the boss's area");
 
+section("cross-area guidance regression");
+// The bug: the cavern arena sits at world coords (35,9) — the SAME coords as
+// the overworld's forest trail. Walking the trail falsely counted as
+// "arrived at the Warden" and killed every hint: no goal chip, no markers —
+// "there is no Stone Warden" anywhere.
+Game.startNew();
+Game.setStage(3);
+Game.flags.bossDead = false;
+// stand on the overworld forest trail at the arena's exact coordinates
+Game.player.x = World.px(35); Game.player.y = World.px(9);
+const qt3 = Game.questTarget();
+ok(qt3 && qt3.area === "cavern", "stage 3 target lives in the cavern");
+ok(Game.questTargetNear(qt3) === false, "overworld coords can never count as arriving in the cavern");
+// and the goal chip condition holds: target in another area, not arrived
+ok(qt3.area !== Game.areaId && !Game.questTargetNear(qt3), "Goal chip shows for the cavern while standing on the trail");
+// in the cavern itself, arrival works as before
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+Game.player.x = World.px(35); Game.player.y = World.px(9);
+ok(Game.questTargetNear(Game.questTarget()) === true, "inside the cavern, standing in the arena counts as arrived");
+// the Warden exists and stands in the arena
+const warden = Game.enemies.find((e) => e.type === "golem" && !e.dead);
+ok(!!warden, "the Stone Warden is present in the arena");
+ok(Math.abs(warden.x - World.px(35)) < 1 && Math.abs(warden.y - World.px(9)) < 1, "the Warden stands at his post");
+// quest text names his lair
+ok(Game.questText().includes("Ember Cavern"), "quest tracker names the Warden's location");
+
 section("hints vanish on arrival");
 Game.startNew();
 // stage 0: far from the Elder -> hints show; next to him -> suppressed

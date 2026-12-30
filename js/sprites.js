@@ -1394,8 +1394,17 @@ const Sprites = {
     const telegraph = e.state === "slamWind" || e.state === "throwWind";
     const enraged = e.enraged;
     this.shadow(ctx, x, y, 26);
-    const body = e.hurtT > 0 ? "#ffffff" : "#6e6a78";
-    const dark = e.hurtT > 0 ? "#e8e8f0" : "#54505e";
+    const body = e.hurtT > 0 ? "#ffffff" : "#8d8798";
+    const dark = e.hurtT > 0 ? "#f0f0f8" : "#6b6678";
+    // warm backing glow — the Warden reads through the cavern dark
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const bg = ctx.createRadialGradient(x, y - 34 + bob, 8, x, y - 34 + bob, 52);
+    bg.addColorStop(0, `rgba(255,140,60,${0.16 + Math.sin(t * 2.2) * 0.05})`);
+    bg.addColorStop(1, "rgba(255,110,30,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(x, y - 34 + bob, 52, 0, 7); ctx.fill();
+    ctx.restore();
     // legs
     ctx.fillStyle = dark;
     ctx.fillRect(x - 20, y - 26, 14, 26);
@@ -1408,8 +1417,10 @@ const Sprites = {
     ctx.fillRect(x - 24, y - 62 + bob, 48, 38);
     ctx.fillStyle = dark;
     ctx.fillRect(x - 24, y - 62 + bob, 48, 8);
-    // cracks (glow when enraged/telegraph)
-    const crackCol = (enraged || telegraph) ? `rgba(255,${enraged ? 60 : 140},30,${0.8 + Math.sin(t * 8) * 0.2})` : "rgba(30,25,40,0.6)";
+    // cracks: embers always smolder, blazing when enraged/telegraphing
+    const crackCol = (enraged || telegraph)
+      ? `rgba(255,${enraged ? 60 : 140},30,${0.9 + Math.sin(t * 8) * 0.1})`
+      : `rgba(255,140,50,${0.55 + Math.sin(t * 3 + x * 0.1) * 0.15})`;
     ctx.strokeStyle = crackCol;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1425,10 +1436,10 @@ const Sprites = {
     ctx.fillRect(x - 12, y - 76 + bob, 24, 16);
     ctx.fillStyle = dark;
     ctx.fillRect(x - 12, y - 76 + bob, 24, 4);
-    // eyes
+    // eyes: always burning
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = enraged ? "rgba(255,60,30,0.95)" : "rgba(255,150,60,0.9)";
+    ctx.fillStyle = enraged ? "rgba(255,60,30,1)" : "rgba(255,160,70,0.95)";
     ctx.fillRect(x - 8, y - 70 + bob, 5, 4);
     ctx.fillRect(x + 3, y - 70 + bob, 5, 4);
     ctx.restore();
