@@ -11,6 +11,19 @@ const World = {
   init() {
     this.areas.overworld = this.buildOverworld();
     this.areas.cavern = this.buildCavern();
+    this.areas.moor = this.buildDuskmoor();
+    this.areas.cinderfall = this.buildCinderfall();
+    this.areas.frostmere = this.buildFrostmere();
+  },
+
+  // terrain feel per tile: slow = movement multiplier, slide = ice momentum
+  terrainAt(area, px, py) {
+    const tx = this.tileOf(px), ty = this.tileOf(py);
+    const ch = area.map[ty] ? area.map[ty][tx] : "#";
+    if (ch === "_") return { slow: 0.62, slide: false };   // volcanic ash bog
+    if (ch === "*") return { slow: 0.86, slide: false };   // deep snow
+    if (ch === "i") return { slow: 1, slide: true };       // slick ice
+    return { slow: 1, slide: false };
   },
 
   // ---------------------------------------------------------- helpers
@@ -50,6 +63,9 @@ const World = {
     area.fences = [];       // fences (Y-sorted dynamically)
     area.tallGrass = [];    // swaying grass layer
     area.chimneys = [];     // smoke sources
+    area.lavaTiles = [];    // cinderfall molten pools (night glow)
+    area.crystalTiles = []; // ember shard clusters (night glow)
+    area.beacons = [];      // relightable lattice braziers (Chapter Two)
     for (let y = 0; y < area.h; y++) {
       for (let x = 0; x < area.w; x++) {
         const ch = area.map[y][x];
@@ -59,6 +75,11 @@ const World = {
         if (ch === "s") area.signs.push({ tx: x, ty: y });
         if (ch === "S") area.stairs.push({ tx: x, ty: y });
         if (ch === "G") area.gateTiles.push({ tx: x, ty: y });
+        if (ch === "N") (area.moorGates = area.moorGates || []).push({ tx: x, ty: y });
+        if (ch === "H") (area.homeGates = area.homeGates || []).push({ tx: x, ty: y });
+        if (ch === "%") area.lavaTiles.push({ tx: x, ty: y });
+        if (ch === "z") area.beacons.push({ tx: x, ty: y });
+        if (ch === "&") area.crystalTiles.push({ tx: x, ty: y });
         if (ch === "V") area.vaultTiles.push({ tx: x, ty: y });
         if (ch === "f") area.shrine = { tx: x, ty: y };
         if (ch === "L") area.lockedDoor = { tx: x, ty: y };
@@ -161,9 +182,26 @@ const World = {
     this._scatter(g, 6, 35, 13, 38, ",", 0.10, 99);
     this._set(g, 13, 36, "s");          // farm sign
 
-    // signs: forest + cavern
+    // signs: forest + cavern + moor trail
     this._set(g, 13, 16, "s");
     this._set(g, 57, 13, "s");
+    // ---- south trail: the road beyond the beacon (to Duskmoor Marsh) ----
+    this._rect(g, 28, 32, 2, 15, "-");   // trail south from the meadow edge
+    this._rect(g, 26, 42, 6, 4, ".");    // clearing at the tree line
+    this._set(g, 29, 43, "s");           // moor sign
+    this._set(g, 28, 46, "N");           // the moor portal
+    this._set(g, 29, 46, "N");
+
+    // ---- west trail: the cinder road (to Cinderfall Pass) ----
+    this._rect(g, 2, 28, 7, 3, "-");     // west road out of the village
+    this._set(g, 2, 29, "K");            // the cinderfall portal
+    this._set(g, 4, 27, "s");            // cinder sign
+
+    // ---- frozen gate in the deepwood (to Frostmere Hollow) ----
+    this._rect(g, 29, 3, 5, 4, ".");     // frost clearing
+    this._rect(g, 31, 6, 1, 3, "-");     // spur off the forest trail
+    this._set(g, 32, 4, "R");            // the frostmere portal
+    this._set(g, 30, 5, "s");            // frost sign
 
     // ---- village props: life between the houses ----
     this._set(g, 3, 26, "b");   // bushes
@@ -219,6 +257,7 @@ const World = {
         "13_16": "NORTH: DEEPWOOD\n\u201cRestless bones walk beneath the pines. Come armed.\u201d",
         "57_13": "EMBER CAVERN\nSealed by the Elder\u2019s iron key.\nThe wardens of old sleep within.",
         "13_5": "WARDEN\u2019S MONUMENT\n\u201cTo MALDREK, who kept the watch a hundred years.\nMay your fire never cool.\u201d \u2014 the people of Eldergrove\n(Someone has scratched a reply below: \u201cBram, if you can read this, I\u2019m sorry.\u201d)",
+        "29_43": "SOUTH: DUSKMOOR MARSH\nA road woke when the beacon relit. The moor vermin\ncarry richer coin — and gear worth wearing.\nThey outmatch the meadow's slime. Come seasoned.",
         "13_36": "THE GARDEN PLOT\nTilled and waiting. Buy seeds at the forge,\npress E to plant, sleep or explore \u2014 crops\ngrow with each new day.",
       },
       chestLoot: {
@@ -226,7 +265,15 @@ const World = {
         "11_4": { kind: "sword", name: "Ember Sword" },
       },
       nightSpawnRect: { x0: 27, y0: 26, x1: 55, y1: 41 }, // meadow wisps at night
-      entry: { start: { tx: 14, ty: 30 }, fromCavern: { tx: 58, ty: 10 } },
+      entry: {
+        start: { tx: 14, ty: 30 }, fromCavern: { tx: 58, ty: 10 }, fromMoor: { tx: 28, ty: 44 },
+        fromCinderfall: { tx: 4, ty: 29 }, fromFrostmere: { tx: 32, ty: 6 },
+      },
+      exits: {
+        N: { to: "moor", entry: "fromOverworld" },
+        K: { to: "cinderfall", entry: "fromOverworld" },
+        R: { to: "frostmere", entry: "fromOverworld" },
+      },
     };
     // keep NPC & spawn tiles walkable
     for (const s of area.spawns) this._set(g, s.tx, s.ty, this._openTile(g, s.tx, s.ty));
@@ -236,9 +283,10 @@ const World = {
     return area;
   },
 
-  _openTile(g, x, y) {
+  _openTile(g, x, y, floor) {
     const ch = g[y][x];
-    return (ch === "-" || ch === "." || ch === ";" || ch === "," || ch === "=" || ch === "M") ? ch : ".";
+    return (ch === "-" || ch === "." || ch === ";" || ch === "," || ch === "=" || ch === "M" ||
+            ch === "_" || ch === "*" || ch === "i" || ch === "u") ? ch : (floor || ".");
   },
 
   // ---------------------------------------------------------- cavern
@@ -339,8 +387,273 @@ const World = {
     return area;
   },
 
+  // ---------------------------------------------------------- Duskmoor Marsh
+  // The first Roads Beyond sector: a fog-choked marsh south of the valley.
+  // Richer enemies (boglings, stalkers, brutes) that drop gear: bows,
+  // wands and armor.
+  buildDuskmoor() {
+    const W = 44, H = 38;
+    const g = this._grid(W, H, ".");
+
+    // border: dead thickets
+    this._rect(g, 0, 0, W, 2, "#");
+    this._rect(g, 0, H - 2, W, 2, "#");
+    this._rect(g, 0, 0, 2, H, "#");
+    this._rect(g, W - 2, 0, 2, H, "#");
+
+    // bog pools (solid)
+    for (const [x, y, w, h] of [
+      [8, 8, 5, 4], [30, 6, 6, 4], [16, 18, 4, 3], [33, 22, 5, 4],
+      [6, 26, 4, 4], [24, 30, 6, 3], [36, 12, 3, 3], [12, 32, 4, 3],
+    ]) this._rect(g, x, y, w, h, "~");
+
+    // dead trees + stones
+    for (const [x, y] of [
+      [5, 5], [13, 6], [22, 5], [28, 14], [7, 16], [19, 26], [30, 33],
+      [39, 30], [26, 20], [15, 13], [36, 7], [4, 33], [22, 34], [33, 16],
+    ]) this._set(g, x, y, "#");
+    for (const [x, y] of [[10, 12], [25, 9], [18, 22], [31, 27], [9, 21], [20, 8], [35, 19], [14, 28]]) this._set(g, x, y, "o");
+
+    // mud + reeds
+    this._scatter(g, 3, 3, 40, 34, "u", 0.06, 41);
+    this._scatter(g, 3, 3, 40, 34, ";", 0.07, 53);
+
+    // trail from the portal (top) winding south
+    this._rect(g, 21, 2, 2, 10, "-");
+    this._rect(g, 20, 12, 5, 2, "-");
+    this._rect(g, 23, 14, 2, 10, "-");
+    this._rect(g, 18, 24, 7, 2, "-");
+    this._rect(g, 18, 26, 2, 8, "-");
+    this._rect(g, 18, 34, 8, 2, "-");
+
+    // home portal at the top ('H' — 'B' is the barrel tile)
+    this._set(g, 21, 2, "H");
+    this._set(g, 22, 2, "H");
+
+    // camp chests: gear
+    this._set(g, 24, 12, "c");  // Yew Bow
+    this._set(g, 22, 33, "c");  // Moor Iron Mail
+    this._set(g, 18, 27, "c");  // coin cache
+
+    const area = {
+      id: "moor",
+      name: "Duskmoor Marsh",
+      theme: "moor",
+      w: W, h: H,
+      map: g,
+      music: "cavern",
+      ambientLight: 0.62,
+      spawns: [
+        { type: "bogling", tx: 12, ty: 10 }, { type: "bogling", tx: 26, ty: 8 },
+        { type: "bogling", tx: 8, ty: 20 },  { type: "bogling", tx: 30, ty: 18 },
+        { type: "bogling", tx: 14, ty: 30 }, { type: "bogling", tx: 34, ty: 28 },
+        { type: "bogling", tx: 22, ty: 20 }, { type: "bogling", tx: 28, ty: 25 },
+        { type: "stalker", tx: 16, ty: 6 }, { type: "stalker", tx: 32, ty: 10 },
+        { type: "stalker", tx: 10, ty: 26 }, { type: "stalker", tx: 30, ty: 30 },
+        { type: "brute", tx: 20, ty: 16 },  { type: "brute", tx: 36, ty: 24 },
+        { type: "brute", tx: 12, ty: 22 },
+      ],
+      npcs: [],
+      signTexts: {},
+      chestLoot: {
+        "24_12": { kind: "weapon", weaponType: "bow", tier: 1, name: "Yew Bow" },
+        "22_33": { kind: "armor", armorId: "moormail", name: "Moor Iron Mail" },
+        "18_27": { kind: "bigcoins", name: "60 coins" },
+      },
+      bossSpawn: null,
+      arena: null,
+      entry: { fromOverworld: { tx: 21, ty: 4 } },
+      exits: { H: { to: "overworld", entry: "fromMoor" } },
+    };
+    for (const s of area.spawns) this._set(g, s.tx, s.ty, this._openTile(g, s.tx, s.ty));
+    this._collect(area);
+    this._buildMinimap(area);
+    return area;
+  },
+
+  // ---------------------------------------------------------- Cinderfall Pass
+  // Road west: volcanic ash flats. Ash drags your boots (slow), lava pools
+  // are solid death, basalt walls and glowing ember crystals light the pass.
+  buildCinderfall() {
+    const W = 40, H = 34;
+    const g = this._grid(W, H, "_");
+
+    // border: basalt walls
+    this._rect(g, 0, 0, W, 2, "^");
+    this._rect(g, 0, H - 2, W, 2, "^");
+    this._rect(g, 0, 0, 2, H, "^");
+    this._rect(g, W - 2, 0, 2, H, "^");
+
+    // molten rivers and pools (solid)
+    for (const [x, y, w, h] of [
+      [7, 6, 6, 3], [20, 9, 7, 4], [30, 16, 5, 4], [11, 20, 5, 3],
+      [24, 25, 6, 3], [33, 6, 4, 3], [5, 28, 4, 3], [16, 14, 4, 2],
+    ]) this._rect(g, x, y, w, h, "%");
+
+    // basalt spines (solid)
+    for (const [x, y] of [
+      [5, 5], [16, 5], [27, 6], [35, 12], [8, 14], [28, 13], [19, 21],
+      [33, 22], [6, 22], [22, 30], [30, 30], [13, 31], [36, 27], [3, 17],
+    ]) this._set(g, x, y, "^");
+
+    // glowing ember crystals (solid, light at night)
+    for (const [x, y] of [[9, 10], [26, 8], [15, 18], [31, 19], [12, 26], [27, 28]]) this._set(g, x, y, "&");
+
+    // ash flats speckle: darker ash drifts (walkable, same tile)
+    this._scatter(g, 3, 3, 36, 31, "_", 0.06, 41);
+
+    // winding basalt path from the portal south (walkable, no ash drag)
+    this._rect(g, 19, 2, 2, 9, "-");
+    this._rect(g, 16, 11, 5, 2, "-");
+    this._rect(g, 16, 13, 2, 9, "-");
+    this._rect(g, 18, 22, 8, 2, "-");
+    this._rect(g, 24, 24, 1, 7, "-");
+    this._rect(g, 18, 30, 7, 2, "-");
+
+    // home portal + signpost at the pass mouth
+    this._set(g, 19, 2, "Q");
+    this._set(g, 20, 2, "Q");
+    this._set(g, 22, 4, "s");
+
+    // caches: the Ash Wand cache, a coin vault, a potion stash
+    this._set(g, 8, 26, "c");
+    this._set(g, 33, 9, "c");
+    this._set(g, 34, 25, "c");
+
+    // the Cinder Beacon — dead brazier waiting for Chapter Two
+    this._set(g, 26, 30, "z");
+    this._set(g, 25, 31, "s");
+
+    const area = {
+      id: "cinderfall",
+      name: "Cinderfall Pass",
+      theme: "cinder",
+      w: W, h: H,
+      map: g,
+      music: "cavern",
+      ambientLight: 0.5,
+      spawns: [
+        { type: "cinderling", tx: 12, ty: 8 }, { type: "cinderling", tx: 24, ty: 6 },
+        { type: "cinderling", tx: 9, ty: 18 }, { type: "cinderling", tx: 30, ty: 24 },
+        { type: "hound", tx: 18, ty: 16 }, { type: "hound", tx: 28, ty: 11 },
+        { type: "flamecaller", tx: 14, ty: 12 }, { type: "flamecaller", tx: 32, ty: 20 },
+      ],
+      npcs: [],
+      signTexts: {
+        "22_4": "CINDERFALL PASS\nThe ash drags. The lava kills. Ember crystals mark the road.\nSomewhere in the smoke, a wand was left for the brave.",
+      },
+      chestLoot: {
+        "8_26": { kind: "weapon", weaponType: "wand", tier: 1, name: "Ash Wand" },
+        "33_9": { kind: "bigcoins", name: "70 coins" },
+        "34_25": { kind: "potions", name: "potion stash" },
+      },
+      bossSpawn: null,
+      arena: null,
+      entry: { fromOverworld: { tx: 19, ty: 4 } },
+      exits: { Q: { to: "overworld", entry: "fromCinderfall" } },
+    };
+    for (const s of area.spawns) this._set(g, s.tx, s.ty, this._openTile(g, s.tx, s.ty, "_"));
+    this._collect(area);
+    this._buildMinimap(area);
+    return area;
+  },
+
+  // ---------------------------------------------------------- Frostmere Hollow
+  // Road north: the lake that never thaws. Deep snow slows you, ice sheets
+  // give you momentum you cannot instantly stop, frozen ponds block the way.
+  buildFrostmere() {
+    const W = 42, H = 36;
+    const g = this._grid(W, H, "*");
+
+    // border: frost rock
+    this._rect(g, 0, 0, W, 2, "@");
+    this._rect(g, 0, H - 2, W, 2, "@");
+    this._rect(g, 0, 0, 2, H, "@");
+    this._rect(g, W - 2, 0, 2, H, "@");
+
+    // frozen ponds (solid)
+    for (const [x, y, w, h] of [
+      [8, 8, 6, 4], [25, 7, 6, 4], [31, 24, 6, 4], [6, 24, 5, 4],
+    ]) this._rect(g, x, y, w, h, "~");
+
+    // ice sheets (slippery traversal) — the great frozen lake spans the middle;
+    // the packed trail cuts through it, the rest is skate or go around
+    for (const [x, y, w, h] of [
+      [12, 17, 10, 6], [17, 6, 5, 4], [12, 27, 7, 4], [27, 18, 4, 3], [10, 13, 4, 3],
+    ]) this._rect(g, x, y, w, h, "i");
+
+    // frost rocks (solid)
+    for (const [x, y] of [
+      [5, 5], [20, 3], [36, 8], [7, 17], [29, 12], [17, 23], [35, 20],
+      [9, 31], [24, 31], [33, 32], [3, 27], [20, 28], [38, 14], [13, 10],
+    ]) this._set(g, x, y, "@");
+
+    // frozen pines along the edges
+    this._scatter(g, 3, 12, 38, 34, "#", 0.035, 61);
+
+    // frozen reeds
+    this._scatter(g, 3, 3, 38, 32, ";", 0.05, 71);
+
+    // packed-snow trail from the portal to the deep
+    this._rect(g, 20, 2, 2, 10, "-");
+    this._rect(g, 17, 12, 6, 2, "-");
+    this._rect(g, 17, 14, 2, 9, "-");
+    this._rect(g, 19, 22, 8, 2, "-");
+    this._rect(g, 25, 24, 2, 8, "-");
+    this._rect(g, 17, 31, 9, 2, "-");
+
+    // home portal + signpost
+    this._set(g, 20, 2, "Q");
+    this._set(g, 21, 2, "Q");
+    this._set(g, 23, 4, "s");
+
+    // caches: coin vault, potion stash, leather
+    this._set(g, 33, 8, "c");
+    this._set(g, 9, 29, "c");
+    this._set(g, 20, 33, "c");
+
+    // the Frostmere Beacon — sealed under hoarfrost until the Rimemaul falls
+    this._set(g, 32, 30, "z");
+    this._set(g, 30, 31, "s");
+
+    const area = {
+      id: "frostmere",
+      name: "Frostmere Hollow",
+      theme: "frost",
+      w: W, h: H,
+      map: g,
+      music: "overworld",
+      ambientLight: 0.2,
+      spawns: [
+        { type: "frostling", tx: 12, ty: 8 }, { type: "frostling", tx: 26, ty: 10 },
+        { type: "frostling", tx: 21, ty: 20 }, { type: "frostling", tx: 15, ty: 29 },
+        { type: "rimehound", tx: 24, ty: 6 }, { type: "rimehound", tx: 30, ty: 22 },
+        { type: "iceweaver", tx: 10, ty: 20 }, { type: "iceweaver", tx: 27, ty: 27 },
+        { type: "rimemaul", tx: 21, ty: 30 },
+      ],
+      npcs: [],
+      signTexts: {
+        "23_4": "FROSTMERE HOLLOW\nThe lake never thaws. Ice gives beneath your boots \u2014\nmomentum carries you where you did not mean to go.\nThe Rimemaul keeps the deep. Bring levels, and a bow.",
+      },
+      chestLoot: {
+        "33_8": { kind: "bigcoins", name: "80 coins" },
+        "9_29": { kind: "potions", name: "potion stash" },
+        "20_33": { kind: "armor", armorId: "leather", name: "Frozen Leather" },
+      },
+      bossSpawn: null,
+      arena: null,
+      entry: { fromOverworld: { tx: 20, ty: 4 } },
+      exits: { Q: { to: "overworld", entry: "fromFrostmere" } },
+    };
+    for (const s of area.spawns) this._set(g, s.tx, s.ty, this._openTile(g, s.tx, s.ty, "*"));
+    this._collect(area);
+    this._buildMinimap(area);
+    return area;
+  },
+
   // ---------------------------------------------------------- solidity
-  SOLID: new Set(["#", "o", "~", "t", "p", "h", "d", "s", "f", "c", "L", "F", "b", "B", "X", "W", "y", "P"]),
+  SOLID: new Set(["#", "o", "~", "t", "p", "h", "d", "s", "f", "c", "L", "F", "b", "B", "X", "W", "y", "P",
+                  "%", "^", "&", "@", "z"]),  // lava, basalt, ember crystals, frost rock, braziers
 
   isSolid(area, tx, ty, game) {
     if (tx < 0 || ty < 0 || tx >= area.w || ty >= area.h) return true;
@@ -478,8 +791,8 @@ const World = {
     cv.height = area.h * px;
     const ctx = cv.getContext("2d");
     const cols = {
-      ".": area.theme === "cavern" ? "#4a4550" : "#4f8a3c",
-      ",": area.theme === "cavern" ? "#4a4550" : "#5f9a4a",
+      ".": area.theme === "cavern" ? "#4a4550" : (area.theme === "moor" ? "#42565a" : "#4f8a3c"),
+      ",": area.theme === "cavern" ? "#4a4550" : (area.theme === "moor" ? "#4a6060" : "#5f9a4a"),
       ";": "#578f40", "-": "#c8a86e", "=": "#8a6844", "~": "#3a7ec2",
       "#": area.theme === "cavern" ? "#211d28" : "#274a22",
       "t": "#211d28", "o": "#6d6d75", "p": "#0a0a10",
@@ -487,7 +800,10 @@ const World = {
       "c": "#d9b64a", "L": "#3d3745", "G": "#5d5d6b", "S": "#7af2dc",
       "V": "#c85a30", "F": "#a5824f", "M": "#6b4a2e",
       "b": "#3d7c30", "B": "#8a6a42", "X": "#a5773f", "W": "#7d828d",
-      "y": "#d8b64a", "P": "#6b4a2a",
+      "y": "#d8b64a", "P": "#6b4a2a", "N": "#7af2dc", "u": "#5a5240",
+      "K": "#ff7a3a", "R": "#9fd8f0", "Q": "#ffd08a", "z": "#ffb050",
+      "_": "#3a3330", "%": "#ff6a2a", "^": "#241f26", "&": "#ffb050",
+      "*": "#e8eef6", "i": "#b8d8ec", "@": "#7a8a9a",
     };
     for (let y = 0; y < area.h; y++)
       for (let x = 0; x < area.w; x++) {

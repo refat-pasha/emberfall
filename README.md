@@ -15,12 +15,17 @@ Rendered on a chunky pixel grid (half-res buffer + nearest-neighbor upscale) for
 | Action | Keys |
 |---|---|
 | Move | `WASD` / Arrows |
-| Attack (auto-faces nearest enemy) | `Space` / `J` |
+| Attack (melee auto-faces nearest enemy; **bows/wands fire along your facing — aim by moving**) | `Space` / `J` |
 | Roll (dodge — you're invincible mid-roll!) | `Shift` / `K` |
 | Interact (talk / chest / shrine / signs) | `E` / `Enter` |
+| **Backpack** (view & equip your gear) | `B` |
+| **Goal charters** (three-tier goals per level) | `G` |
 | Drink potion | `Q` |
 | Pause | `Esc` / `P` |
 | Mute | `M` |
+
+Menus: **hover highlights, click activates** — pointer movement never triggers a button
+on its own. The market list scrolls with the mouse wheel or the arrow keys.
 
 ## The Beacon Lattice (the expandable premise)
 
@@ -56,6 +61,57 @@ descend to the cavern, fell Maldrek, and relight the beacon. Chapters 2–5 (Bro
 Timberland, Sunken Mill, Hollow Quarry, Vault I: Ashen Seal) are spec'd in the registry,
 waiting to be built.
 
+### Chapter Two — The Lattice (live)
+
+Relighting the Crossroads beacon no longer ends the game. It opens a **three-mission
+chain** that carries the story into the outer biomes, then loops into **endless bounties**:
+
+| Mission | Objective | Reward |
+|---|---|---|
+| **Wake the Cinder Beacon** | relight the brazier in Cinderfall Pass (26,30) | 60 c + 2 Dusk |
+| **The Frostmere Beacon** | slay the **Rimemaul**, then relight the sealed brazier in Frostmere Hollow | 60 c + 2 Dusk |
+| **The Last Watch** | return to the Crossroads beacon | 150 c + 3 Dusk |
+| **Bounties (repeatable)** | the beacon pays for kills, harvests, caches and coin | 60–100 c + Dusk per bounty |
+
+The frost brazier is sealed until the Rimemaul dies (the elite guards the mission, not
+just the loot). Braziers render as stone bowls whose flames light the night, and every
+mission, beacon state and active bounty is saved.
+
+### Roads Beyond: Duskmoor Marsh (live)
+
+The first extra level. Follow the **south trail** past the meadow — read the signpost at
+the tree line, then step onto the teal **stepping-stone portal**. The marsh is a new
+terrain: bog pools (solid — block arrows too), mud flats, reeds, dead thickets and a
+winding trail. It teems with richer, meaner vermin that drop more coins, more XP and
+actual **gear**:
+
+| Enemy | HP | Drops |
+|---|---|---|
+| Bogling | 34 | 3–6 c, sometimes a starter bow/wand or leather vest |
+| Marsh Stalker | 30 | 4–7 c, ranged spitter, drops Yew Bows & wands |
+| Moor Brute | 95 | 7–12 c + 2 Dusk Shards, drops iron mail & tier-2 weapons |
+
+Three camp chests hide along the trail (a **Yew Bow**, **Moor Iron Mail**, and a coin
+cache). Step back onto the glowing stones at the moor's north end to return home. Moor
+vermin respawn like all the others — the farming never dries up.
+
+### Roads Beyond: Cinderfall Pass (live)
+
+Take the **west road** out of the village. The pass is volcanic: **lava pools** are solid
+death, **basalt spines** wall the routes, and the whole floor is **ash** that drags your
+boots to 62% speed — the winding basalt trail is the fast way through. **Ember crystals**
+glow at night and light the dark. Cinderlings (molten hoppers), cinder hounds (fast
+lungers) and flamecallers (fire-bolt casters) guard three caches, including the **Ash
+Wand**. Come at level 10+.
+
+### Roads Beyond: Frostmere Hollow (live)
+
+A **frozen gate in the deepwood** (north, off the forest trail) opens onto the lake that
+never thaws. **Deep snow** slows you, **ice sheets** give you momentum you cannot
+instantly stop — skate across the frozen lake or take the packed trail through it —
+and **frozen ponds** block the way. Frostlings, rime hounds and iceweavers roam; the
+**Rimemaul**, an ice-crusted elite, guards the deep caches. Come at level 12+.
+
 ## The story
 
 Eldergrove's Ember Shard — a star that fell and chose to stay — was stolen into the eastern
@@ -70,23 +126,28 @@ You arrive down the north road with a sword and no idea what you're walking into
 4. Find the **Iron Key** in Deepwood (north) — and read the Warden's Monument in the hidden clearing
 5. Unlock **Ember Cavern** (east); Maldrek will speak before the fight
 6. Defeat him, hear his dying words, take the **Ember Shard**
-7. Return it to the shrine → epilogue + victory stats
+7. Return it to the shrine → the lattice stirs, and **Chapter Two begins** (no credits
+   screen, no dead end)
 
 ## Where to shop
 
-**Ferra's Forge** — the smithy at the village's west end (talk to Ferra, the NPC with
-the hammer and the red bandana). She takes coin for:
+**Bram's Forge** — the smithy at the village's west end (talk to Bram, the NPC with
+the hammer and the red bandana). The catalogue scrolls: move the pointer to highlight a
+row, **click (or Enter) to buy**, wheel or `↑↓` to scroll. He takes coin for:
 
 | Item | Cost | Effect |
 |---|---|---|
 | Potion | 10 c | heals 45 HP (Q to drink) |
 | Iron Sword | 35 c | +4 damage over your rusty blade |
+| Short Bow | 30 c | starter bow — arrows fly along your facing |
+| Gnarled Stick | 25 c | starter wand — casts bolts at range |
+| Leather Vest | 45 c | armor: blocks 10% of incoming damage |
 | Whetstone | 20 c | +2 damage, up to 3 honings |
 | Heart Tonic | 45 c | +20 max HP and a full heal (once) |
 
 Slain monsters **return to their spawn points after ~20–32 seconds** (never popping in on top of you), so every area stays dangerous and the coin farming never dries up.
 The hidden forest chest still holds the **Ember Sword** (19 dmg) — better than anything
-Ferra can sell you, if you can find it.
+Bram can sell you, if you can find it.
 
 ## Farming, days & growing
 
@@ -114,6 +175,45 @@ Every level lets you **choose** a boon instead of fixed stats:
 
 Stack them your way — the HUD shows your current ATK and SPD.
 
+## Backpack & gear
+
+Everything you find — bought, looted or chest-hauled — lives in your **backpack**
+(press `B`). Navigate with `W/S` or arrows, `Enter` equips, `Esc` closes. The HUD shows
+a `[B]` chip whenever you're carrying gear.
+
+**Weapons** come in three families, each with its own tier ladder:
+
+| Family | Tier 1 | Tier 2 | Tier 3 | Style |
+|---|---|---|---|---|
+| Swords | Iron Sword 14 | Ember Sword 19 | Runesteel Edge 25 | melee arc, auto-faces |
+| Bows | Short Bow 7 | Yew Bow 12 | Moorwood Bow 18 | fast arrows, aim by moving |
+| Wands | Gnarled Stick 11 | Ash Wand 18 | Embercore Wand 26 | slow heavy bolts |
+
+Sword tempering/whetstone bonuses apply to **every** weapon — forge upgrades are
+permanent, family-agnostic. Equipped tier per family is remembered, so you can swap
+between bow and blade freely.
+
+**Armor** slots over everything: Leather Vest (10%), Moor Iron Mail (18%), Warden Plate
+(25%) — flat damage reduction against every hit. Enemies drop gear directly (stalkers
+carry bows, brutes wear mail); the moor's camp chests hold a guaranteed Yew Bow and a
+Moor Iron Mail.
+
+## Goal charters (G)
+
+Every level carries a **three-tier goal ladder**, shown in the charters panel (press G) and
+tracked on the minimap chip:
+
+| Charter | Tier I | Tier II | Tier III |
+|---|---|---|---|
+| Eldergrove | slay 7 valley vermin | harvest 3 crops | relight the beacon |
+| Duskmoor | slay 6 moor vermin | own the Moor Iron Mail | open the moor's 3 caches |
+| Cinderfall | slay 6 cinder vermin | gather 40 coins in the pass | open 2 pass caches |
+| Frostmere | slay 6 rime vermin | open 2 hollow caches | slay the Rimemaul |
+
+Tiers pay coins, Dusk Shards, Essence — and each capstone pays a **unique piece of gear**
+(the Moorwood Bow, the Embercore Wand, the Warden Plate). Goals **auto-claim the instant
+they are met**, so progress is never lost to a forgotten menu. Counters are saved.
+
 ## The dungeon
 
 Ember Cavern is bigger now: a pit room with a treasure chest on a narrow safe path,
@@ -136,6 +236,13 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - **Level-up boon choices**: Vitality / Strength / Swiftness, stackable, persisted
 - Two hand-designed areas: a living overworld and a torch-lit dungeon (pit hazards + Warden's Vault)
 - Real-time sword combat: swing arcs with auto-face aim assist, knockback, damage numbers, screen shake, hit sparks
+- **Ranged combat**: bows (fast arrows) and wands (heavy bolts) fire along your facing — with their own projectile sprites, trails and night-time glow
+- **Backpack & gear system**: weapons in three families (sword/bow/wand) with tier ladders, armor with flat damage reduction, drops from moor vermin, gear chests, and starter gear at the forge — all saved
+- **A second level — Duskmoor Marsh**: teal portal on the south trail, new marsh terrain (bog pools, mud, reeds), three new enemies with richer coin/XP tables and gear drops
+- **New terrains with real mechanics**: volcanic ash (62% speed), deep snow (86% speed), slick ice (momentum carries you), lava & basalt (solid, night-glowing), ember crystals (light sources)
+- **Two more levels**: Cinderfall Pass (west road — ash flats, lava, cinder hounds, Ash Wand cache) and Frostmere Hollow (frozen gate north — snow, an ice lake, the Rimemaul elite)
+- **Goal charters**: three-tier goal ladders for all four levels (12 goals), auto-claiming coin/Dusk/Essence rewards and unique gear capstones, with a G panel
+- **Data-driven realm gates**: every area declares where its portals lead — new levels bolt on with an exits table
 - Roll with invincibility frames — dodge everything, including boss slams
 - 3 enemy types with distinct AI (hopping slimes, lunging skeletons, ranged wisps) + a multi-attack boss with enrage phases and minion summons
 - **Timed respawns**: spawn points recycle their fallen monsters (~20–32s), with anti-pop-in spacing
@@ -143,7 +250,8 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - **Bram's Forge** — the tool-maker: potions, the sword ladder (Iron → Runesteel), **Traveler's Boots**
   (+5% speed each), heart tonic, seeds, plus the infinite **Temper** (Dusk Shards → +2 dmg) and
   **Attunement** (Essence → +6% crop value) tracks (keyboard + mouse)
-- Quest chain with dialogs, a shrine that saves + heals, death/respawn, victory stats screen
+- Quest chain with dialogs, a shrine that saves + heals, death/respawn — and no dead-end: the warden's fall opens Chapter Two instead of credits
+- **Chapter Two missions**: relight the Cinder and Frost beacons (one sealed by the Rimemaul), close the lattice at the Crossroads, then run **endless bounties** the beacon keeps paying
 - **Autosave**: a checkpoint every 45s of play — plus on pause, tab-blur, day change and every
   milestone — but never mid-boss-fight or mid-transition. Respawning always full-heals, so a
   wounded autosave can't cause a death loop. A teal `✦ autosaved` chip fades in when it happens
@@ -180,7 +288,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 215 game-logic assertions, no browser needed
+node tools/headless-test.js        # 395 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js

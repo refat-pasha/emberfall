@@ -24,7 +24,9 @@ const UI = {
   button(ctx, x, y, w, h, label, id, cb, opts = {}) {
     const m = Input.mouse;
     const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
-    const active = hover || (opts.hotkey && Input.pressed(opts.hotkey));
+    // hover only highlights — it must NEVER fire the action (that made menus
+    // "click themselves" as soon as the pointer crossed them)
+    const hot = opts.hotkey ? Input.pressed(opts.hotkey) : false;
     if (hover) this.hotBtn = id;
     ctx.save();
     ctx.fillStyle = hover ? "#2a2438" : "#1c1826";
@@ -37,7 +39,7 @@ const UI = {
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + h / 2 + (opts.size || 20) * 0.34);
     ctx.restore();
-    if ((hover && Input.mouse.clicked) || active) { cb && cb(); return true; }
+    if ((hover && Input.mouse.clicked) || hot) { cb && cb(); return true; }
     return false;
   },
 
@@ -143,6 +145,18 @@ const UI = {
     if (p.temper > 0) {
       ctx.fillStyle = "#b89aff";
       ctx.fillText(`+${p.temper}`, 252, statY);
+    }
+    // gear line: weapon glyph + damage block
+    ctx.fillStyle = "#c8b0ff";
+    const wtName = { sword: "Sword", bow: "Bow", wand: "Wand" }[p.weaponType] || "Sword";
+    ctx.fillText(wtName, 258, resY);
+    if (p.armor) {
+      ctx.fillStyle = "#9fe0c8";
+      ctx.fillText(`DR ${Math.round(p.dr * 100)}%`, 300, resY);
+    }
+    if (p.bag.length > 0) {
+      ctx.fillStyle = "#a8a090";
+      ctx.fillText(`[B] ${p.bag.length}`, 356, resY);
     }
     if (p.hasShard) {
       ctx.fillStyle = "#ffb050";
@@ -272,6 +286,16 @@ const UI = {
     const mw = 150, mh = Math.round(150 * (area.h / area.w));
     const mx = CFG.VIEW_W - mw - 14, my = CFG.VIEW_H - mh - 14;
     this.panel(ctx, mx - 4, my - 4, mw + 8, mh + 8, { alpha: 0.75 });
+    // goal charter chip (press G)
+    const cc = game.charterCount();
+    ctx.font = `bold 13px ${this.font}`;
+    const chipLabel = `✦ ${cc.done}/${cc.total}   [G]`;
+    const chipW = ctx.measureText(chipLabel).width + 18;
+    this.panel(ctx, mx + mw - chipW, my - 30, chipW, 22, { alpha: 0.85 });
+    ctx.textAlign = "center";
+    ctx.fillStyle = cc.done === cc.total ? "#9fe86a" : "#ffe27a";
+    ctx.fillText(chipLabel, mx + mw - chipW / 2, my - 15);
+    ctx.textAlign = "left";
     ctx.drawImage(area.minimap, mx, my, mw, mh);
     const sx = mw / area.w / CFG.TILE, sy = mh / area.h / CFG.TILE;
     const pulse = 0.5 + Math.sin((t || 0) * 4) * 0.5;
@@ -400,7 +424,7 @@ const UI = {
     ctx.fillStyle = "rgba(8,6,12,0.68)";
     ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
 
-    const w = 560, h = 588; // header + 10x52 rows + footer, roomy descriptions
+    const w = 600, h = 540; // fixed frame — the catalogue scrolls inside it
     const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
     this.panel(ctx, x, y, w, h, { accent: "#ffcf6a" });
 
@@ -428,22 +452,39 @@ const UI = {
     ctx.fillStyle = "#a8a090";
     ctx.fillText("your coin", x + w - 100, y + 48);
 
-    // items (compact rows — the catalogue grows with every chapter)
-    const rows = [];
+    // ---- scrolling item list ----
     const items = game.SHOP_ITEMS;
     const stride = 52, rowH = 48;
-    let ry = y + 58;
-    for (let i = 0; i < items.length; i++) {
+    const listTop = y + 62, listBottom = y + h - 38;
+    const vis = Math.max(3, Math.floor((listBottom - listTop) / stride));
+    const shop = game.shop;
+    const n = items.length;
+    const maxTop = Math.max(0, n - vis);
+    // keep the selection inside the window
+    if (shop.sel < shop.top) shop.top = shop.sel;
+    if (shop.sel > shop.top + vis - 1) shop.top = shop.sel - vis + 1;
+    shop.top = Math.max(0, Math.min(maxTop, shop.top || 0));
+
+    const m = Input.mouse;
+    const rows = [];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 8, listTop - 4, w - 16, listBottom - listTop + 8);
+    ctx.clip();
+    for (let vi = 0; vi < vis && shop.top + vi < n; vi++) {
+      const i = shop.top + vi;
       const it = items[i];
-      const selected = game.shop.sel === i;
-      ctx.fillStyle = selected ? "rgba(255,207,106,0.09)" : "rgba(255,255,255,0.02)";
-      ctx.fillRect(x + 14, ry, w - 28, rowH);
+      const ry = listTop + vi * stride;
+      const selected = shop.sel === i;
+      const hov = m.x >= x + 14 && m.x <= x + w - 34 && m.y >= ry && m.y <= ry + rowH;
+      ctx.fillStyle = selected ? "rgba(255,207,106,0.10)" : hov ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.02)";
+      ctx.fillRect(x + 14, ry, w - 44, rowH);
       if (selected) {
         ctx.strokeStyle = "#ffcf6a";
         ctx.lineWidth = 2;
-        ctx.strokeRect(x + 14.5, ry + 0.5, w - 29, rowH - 1);
+        ctx.strokeRect(x + 14.5, ry + 0.5, w - 45, rowH - 1);
       }
-      rows.push({ x: x + 14, y: ry, w: w - 28, h: rowH });
+      rows.push({ i, x: x + 14, y: ry, w: w - 44, h: rowH });
 
       this.shopIcon(ctx, it.id, x + 30, ry + 24, game);
 
@@ -461,16 +502,44 @@ const UI = {
       if (owned) ctx.fillStyle = "#7a8a7a";
       else if (p.coins < it.cost) ctx.fillStyle = "#c07868";
       else ctx.fillStyle = "#ffd94a";
-      ctx.fillText(owned ? "✓ OWNED" : `${it.cost} c`, x + w - 24, ry + 26);
-      ry += stride;
+      ctx.fillText(owned ? "✓ OWNED" : `${it.cost} c`, x + w - 34, ry + 26);
+      ctx.textAlign = "left";
     }
+    ctx.restore();
     game.shop.rows = rows;
+
+    // scrollbar (only when the catalogue overflows)
+    if (n > vis) {
+      const trackX = x + w - 26, trackY = listTop + 2, trackH = listBottom - listTop - 4;
+      ctx.fillStyle = "rgba(10,10,16,0.6)";
+      ctx.fillRect(trackX, trackY, 6, trackH);
+      const thumbH = Math.max(22, trackH * vis / n);
+      const thumbY = trackY + (trackH - thumbH) * (shop.top / Math.max(1, n - vis));
+      ctx.fillStyle = "#8a7a52";
+      ctx.fillRect(trackX, thumbY, 6, thumbH);
+      // overflow arrows
+      if (shop.top > 0) {
+        ctx.fillStyle = "#ffd94a";
+        ctx.font = `bold 12px ${this.font}`;
+        ctx.textAlign = "center";
+        ctx.fillText("▲", trackX + 3, listTop - 8);
+      }
+      if (shop.top < maxTop) {
+        ctx.fillStyle = "#ffd94a";
+        ctx.font = `bold 12px ${this.font}`;
+        ctx.textAlign = "center";
+        ctx.fillText("▼", trackX + 3, listBottom + 12);
+      }
+      ctx.textAlign = "left";
+    }
 
     // footer hints
     ctx.textAlign = "center";
     ctx.font = `13px ${this.font}`;
     ctx.fillStyle = "#a8a090";
-    ctx.fillText("↑↓ or hover — choose      Enter / E / click — buy      Esc — leave", CFG.VIEW_W / 2, y + h - 12);
+    const pos = `  ${shop.sel + 1}/${n}`;
+    ctx.fillText(`↑↓ / wheel — choose${pos}      Enter / E / click — buy      Esc — leave`, CFG.VIEW_W / 2, y + h - 14);
+    ctx.textAlign = "left";
   },
   shopIcon(ctx, id, cx, cy, game) {
     switch (id) {
@@ -631,6 +700,196 @@ const UI = {
       ctx.fillStyle = "#8a5a28";
       ctx.beginPath(); ctx.arc(cx, cy - 6, 2.6, 0, 7); ctx.fill();
     }
+  },
+
+  // ---------- backpack (B) ----------
+  bagMenu(ctx, game) {
+    ctx.fillStyle = "rgba(8,6,12,0.62)";
+    ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
+    const p = game.player;
+    const w = 460, h = 82 + Math.max(1, p.bag.length) * 52;
+    const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
+    this.panel(ctx, x, y, w, h, { accent: "#c8b0ff" });
+    ctx.textAlign = "left";
+    ctx.font = `bold 20px ${this.font}`;
+    ctx.fillStyle = "#ffe9b0";
+    ctx.fillText("BACKPACK", x + 22, y + 32);
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#b0a894";
+    const wepName = (() => {
+      const wt = CFG.WEAPON_TYPES[p.weaponType];
+      const tier = p.weaponType === "sword" ? p.swordTier : (p.wtiers[p.weaponType] || 0);
+      return wt.tiers[Math.min(tier, wt.tiers.length - 1)].name;
+    })();
+    ctx.textAlign = "right";
+    ctx.fillText(`Weapon: ${wepName}  ·  ${p.armor ? p.armor.name + " (" + Math.round(p.dr * 100) + "% DR)" : "no armor"}`, x + w - 22, y + 32);
+
+    if (p.bag.length === 0) {
+      ctx.textAlign = "center";
+      ctx.font = `italic 14px ${this.font}`;
+      ctx.fillStyle = "#8a8272";
+      ctx.fillText("Empty. The moor's monsters carry bows, wands and armor...", CFG.VIEW_W / 2, y + h / 2);
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#a8a090";
+      ctx.fillText("B / Esc — close", CFG.VIEW_W / 2, y + h - 16);
+      return;
+    }
+
+    let ry = y + 48;
+    for (let i = 0; i < p.bag.length; i++) {
+      const item = p.bag[i];
+      const selected = game.bag && game.bag.sel === i;
+      ctx.fillStyle = selected ? "rgba(200,176,255,0.12)" : "rgba(255,255,255,0.02)";
+      ctx.fillRect(x + 14, ry, w - 28, 46);
+      if (selected) { ctx.strokeStyle = "#c8b0ff"; ctx.lineWidth = 2; ctx.strokeRect(x + 14.5, ry + 0.5, w - 29, 45); }
+      // icon
+      const iconType = item.kind === "armor" ? "armor" : item.weaponType;
+      this.shopIcon(ctx, iconType === "bow" ? "seed_ember" : iconType === "wand" ? "attune" : iconType, x + 30, ry + 23, game);
+      ctx.textAlign = "left";
+      ctx.font = `bold 15px ${this.font}`;
+      ctx.fillStyle = selected ? "#ffe9b0" : "#ece4d4";
+      ctx.fillText(item.name || "???", x + 56, ry + 20);
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#a8a090";
+      const desc = item.kind === "armor"
+        ? `Armor · blocks ${Math.round((Content.ARMORS.find((a) => a.id === item.armorId) || { dr: 0 }).dr * 100)}% of damage`
+        : `${item.weaponType} · ATK ${CFG.WEAPON_TYPES[item.weaponType].tiers[item.tier].dmg} · tier ${item.tier + 1}`;
+      ctx.fillText(desc, x + 56, ry + 36);
+      // equipped marker
+      const equipped = item.kind === "armor"
+        ? (p.armor && p.armor.id === item.armorId)
+        : (p.weaponType === item.weaponType);
+      if (equipped) {
+        ctx.textAlign = "right";
+        ctx.font = `bold 13px ${this.font}`;
+        ctx.fillStyle = "#7a8a7a";
+        ctx.fillText("✓ WORN", x + w - 24, ry + 27);
+      }
+      ry += 52;
+    }
+    ctx.textAlign = "center";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
+    ctx.fillText("↑↓ choose      Enter — equip      B / Esc — close", CFG.VIEW_W / 2, y + h - 14);
+  },
+
+  // ---------- goal charters (G) ----------
+  goalsMenu(ctx, game) {
+    ctx.fillStyle = "rgba(8,6,12,0.7)";
+    ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
+    const w = 730, h = 446;
+    const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
+    this.panel(ctx, x, y, w, h, { accent: "#ffe27a" });
+    const cc = game.charterCount();
+    ctx.textAlign = "left";
+    ctx.font = `bold 21px ${this.font}`;
+    ctx.fillStyle = "#ffe9b0";
+    ctx.fillText("GOAL CHARTERS", x + 22, y + 32);
+    ctx.textAlign = "right";
+    ctx.font = `bold 14px ${this.font}`;
+    ctx.fillStyle = cc.done === cc.total ? "#9fe86a" : "#b0a894";
+    ctx.fillText(`${cc.done} / ${cc.total} complete`, x + w - 22, y + 31);
+
+    // ---- left: charter list ----
+    ctx.textAlign = "left"; // the count above was right-aligned — reset before columns
+    const lx = x + 18, lw = 218;
+    let ly = y + 52;
+    for (let i = 0; i < Content.CHARTERS.length; i++) {
+      const ch = Content.CHARTERS[i];
+      const sel = game.goals && game.goals.sel === i;
+      const done = ch.tiers.filter((g, k) => game.isCharterDone(ch.area, k)).length;
+      ctx.fillStyle = sel ? "rgba(255,226,122,0.10)" : "rgba(255,255,255,0.02)";
+      ctx.fillRect(lx, ly, lw, 58);
+      if (sel) { ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 2; ctx.strokeRect(lx + 0.5, ly + 0.5, lw - 1, 57); }
+      // color pip
+      ctx.fillStyle = ch.color || "#ffe27a";
+      ctx.beginPath(); ctx.arc(lx + 16, ly + 22, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = sel ? "#ffe9b0" : "#ece4d4";
+      ctx.font = `bold 15px ${this.font}`;
+      ctx.fillText(ch.name, lx + 30, ly + 27);
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = done === ch.tiers.length ? "#9fe86a" : "#a8a090";
+      ctx.fillText(`${done}/${ch.tiers.length} tiers  ·  ${ch.area}`, lx + 30, ly + 45);
+      ly += 66;
+    }
+    // hint under the list
+    ctx.font = `12px ${this.font}`;
+    ctx.fillStyle = "#8a8272";
+    ctx.fillText("The valley's four warrens each keep a", lx + 4, ly + 6);
+    ctx.fillText("three-tier charter. Goals claim", lx + 4, ly + 20);
+    ctx.fillText("their rewards the instant they're met.", lx + 4, ly + 34);
+
+    // ---- right: selected charter tiers ----
+    const sel = game.goals ? game.goals.sel : 0;
+    const ch = Content.CHARTERS[sel];
+    const rx = x + 248, rw = w - 266;
+    let ry = y + 52;
+    for (let i = 0; i < ch.tiers.length; i++) {
+      const g2 = ch.tiers[i];
+      const done = game.isCharterDone(ch.area, i);
+      const prog = Math.min(g2.need, game.charterProgress(ch, g2));
+      ctx.fillStyle = done ? "rgba(140,220,140,0.06)" : "rgba(255,255,255,0.025)";
+      ctx.fillRect(rx, ry, rw, 118);
+      ctx.strokeStyle = done ? "rgba(140,220,140,0.35)" : "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, 117);
+      // tier badge
+      ctx.fillStyle = done ? "#9fe86a" : (ch.color || "#ffe27a");
+      ctx.font = `bold 13px ${this.font}`;
+      ctx.fillText("TIER " + ["I", "II", "III"][i], rx + 14, ry + 22);
+      // title
+      ctx.fillStyle = done ? "#c8e8b8" : "#ffe9b0";
+      ctx.font = `bold 16px ${this.font}`;
+      ctx.fillText(g2.title, rx + 88, ry + 23);
+      if (done) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#9fe86a";
+        ctx.font = `bold 14px ${this.font}`;
+        ctx.fillText("✓ DONE", rx + rw - 14, ry + 22);
+        ctx.textAlign = "left";
+      }
+      // description
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#b0a894";
+      ctx.fillText(g2.desc, rx + 14, ry + 44);
+      // progress bar
+      const barW = rw - 120;
+      ctx.fillStyle = "rgba(10,10,16,0.75)";
+      ctx.fillRect(rx + 14, ry + 56, barW, 10);
+      const frac = Math.min(1, prog / g2.need);
+      ctx.fillStyle = done ? "#7ac86a" : (ch.color || "#ffe27a");
+      ctx.fillRect(rx + 14, ry + 56, barW * frac, 10);
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.strokeRect(rx + 14.5, ry + 56.5, barW - 1, 9);
+      ctx.font = `bold 12px ${this.font}`;
+      ctx.fillStyle = done ? "#9fe86a" : "#d8d0c0";
+      ctx.fillText(`${Math.min(prog, g2.need)} / ${g2.need}`, rx + 14 + barW + 10, ry + 65);
+      // reward line
+      const r = g2.reward || {};
+      const bits = [];
+      if (r.coins) bits.push(`+${r.coins} coins`);
+      if (r.duskShards) bits.push(`+${r.duskShards} Dusk Shards`);
+      if (r.essence) bits.push(`+${r.essence} Essence`);
+      if (r.item) {
+        const nm = r.item.kind === "armor"
+          ? (Content.ARMORS.find((a) => a.id === r.item.armorId) || {}).name
+          : (CFG.WEAPON_TYPES[r.item.weaponType].tiers[r.item.tier] || {}).name;
+        bits.push(nm || "gear");
+      }
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = done ? "#7a8a7a" : "#c8b0ff";
+      ctx.fillText("Reward: " + bits.join("  ·  "), rx + 14, ry + 92);
+      ctx.fillStyle = "#8a8272";
+      ctx.font = `12px ${this.font}`;
+      ctx.fillText(done ? "Claimed." : (g2.type === "gear" ? "Reward: keep it in bag or worn gear." : "Auto-claims the moment it's met."), rx + 14, ry + 108);
+      ry += 126;
+    }
+
+    ctx.textAlign = "center";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
+    ctx.fillText("↑↓ charter      G / Esc — close", CFG.VIEW_W / 2, y + h - 14);
+    ctx.textAlign = "left";
   },
 
   // ---------- prologue cutscene ----------

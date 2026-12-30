@@ -48,11 +48,14 @@ const Game = {
     this.player = new Player(World.px(14), World.px(30));
     this.player.dir = "down";
     this.player.seeds.dewleaf = 2; // Mira's starter gift: Dewleaf
-    this.quest = { stage: 0, slimeKills: 0 };
+    this.quest = { stage: 0, slimeKills: 0, bounty: null, bountyN: 0 };
     this.stats = { kills: 0, deaths: 0, coinsEarned: 0, time: 0 };
+    this.charter = { kills: {}, coins: {}, chests: {}, types: {}, harvest: 0, done: [] };
     this.clock = { day: 1, t: 0.05 };
     this._lastPhase = "day";
     this.flags.bossDead = false;
+    this.flags.beaconLit = false;
+    this.flags.beacons = {}; // Chapter Two braziers: { cinderfall: true, ... }
     this.flags.prologueSeen = false;
     this.flags.maldrekIntro = false;
     this.gateClosed = false;
@@ -165,7 +168,10 @@ const Game = {
     if (!data) { this.startNew(); return; }
     for (const a of Object.values(World.areas))
       for (const c of a.chests) c.open = (data.openChests || []).includes(`${a.id}:${c.id}`);
-    this.quest = { stage: data.stage, slimeKills: data.slimeKills || 0 };
+    this.quest = {
+      stage: data.stage, slimeKills: data.slimeKills || 0,
+      bounty: data.bounty || null, bountyN: data.bountyN || 0,
+    };
     this.stats = { kills: data.kills || 0, deaths: data.deaths || 0, coinsEarned: data.coinsEarned || 0, time: data.time || 0 };
     this.flags.bossDead = !!data.bossDead;
     this.flags.prologueSeen = true;          // returning players skip the prologue
@@ -184,6 +190,10 @@ const Game = {
     const harvestBonus = crest ? (crest.harvest || 0) * 2 : 0;                 // -> attunements
     const bootsBonus = crest ? (crest.beacon || 0) : (data.swift || 0);        // -> boots
     if (!crest && data.vit) p.maxHp += data.vit * 25;
+    p.weaponType = data.weaponType || "sword";
+    p.wtiers = data.wtiers || { sword: 0, bow: 0, wand: 0 };
+    p.armor = data.armor || null;
+    p.bag = data.bag || [];
     p.temper = (data.temper || 0) + bladeBonus;
     p.attune = (data.attune || 0) + harvestBonus;
     p.boots = Math.min(CFG.BOOTS.MAX, (data.boots || 0) + bootsBonus);
@@ -198,6 +208,14 @@ const Game = {
     this.player = p;
     this.gateClosed = false;
     this.bossFightActive = false;
+    this.flags.beaconLit = !!data.beaconLit;
+    this.flags.beacons = data.beacons || {};
+    this.charter = Object.assign({ kills: {}, coins: {}, chests: {}, types: {}, harvest: 0, done: [] }, data.charter || {});
+    this.charter.kills = this.charter.kills || {};
+    this.charter.coins = this.charter.coins || {};
+    this.charter.chests = this.charter.chests || {};
+    this.charter.types = this.charter.types || {};
+    this.charter.done = this.charter.done || [];
     this.dialog = null; this.banner = null; this.toasts = [];
     this.particles = new ParticleSystem();
     this.dmgNums = new DamageNumbers();
@@ -207,7 +225,8 @@ const Game = {
   },
 
   startFreeplay() {
-    this.quest.stage = 5;
+    this.quest.stage = 8;
+    if (!this.quest.bounty) this.assignBounty();
     this.state = "play";
     this.setBanner("ROADS BEYOND", "The lattice stirs — keep farming, keep forging", "#7af2dc");
     this.toast("Freeplay: Dusk Shards now drop more often. The valley is yours.", "#b89aff");
@@ -228,6 +247,8 @@ const Game = {
       level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp,
       coins: p.coins, potions: p.potions,
       boots: p.boots,
+      weaponType: p.weaponType, wtiers: p.wtiers,
+      armor: p.armor, bag: p.bag,
       temper: p.temper, attune: p.attune,
       duskShards: p.duskShards, essence: p.essence,
       seeds: p.seeds,
@@ -236,6 +257,11 @@ const Game = {
       swordTier: p.swordTier, hasKey: p.hasKey, hasShard: p.hasShard,
       whet: p.whet, heartBought: p.heartBought,
       bossDead: this.flags.bossDead,
+      beaconLit: !!this.flags.beaconLit,
+      beacons: this.flags.beacons || {},
+      bounty: this.quest.bounty || null,
+      bountyN: this.quest.bountyN || 0,
+      charter: this.charter,
       prologueSeen: this.flags.prologueSeen,
       maldrekIntro: this.flags.maldrekIntro,
       area: this.areaId, tx: World.tileOf(p.x), ty: World.tileOf(p.y),
@@ -258,6 +284,7 @@ const Game = {
 
   // ------------------------------------------------ areas
   enterArea(id, entryName) {
+    const fromArea = this.areaId;
     this.areaId = id;
     this.area = World.areas[id];
     this.base = World.renderBase(this.area);
@@ -283,6 +310,9 @@ const Game = {
       const e = entryName || Object.keys(this.area.entry)[0];
       spot = this.area.entry[e] || { tx: 14, ty: 30 };
     }
+    const enteringMoor = this.area.id === "moor" && fromArea !== "moor";
+    const enteringCinder = this.area.id === "cinderfall" && fromArea !== "cinderfall";
+    const enteringFrost = this.area.id === "frostmere" && fromArea !== "frostmere";
     if (this.player) {
       this.player.x = World.px(spot.tx); this.player.y = World.px(spot.ty);
       // an old save's tile may have become a prop in a newer build — pop free
@@ -290,6 +320,9 @@ const Game = {
     }
     this.areaGraceT = 0.55; // no instant re-triggers right after spawning
     AudioSys.playMusic(this.area.music);
+    if (enteringMoor) this.setBanner("ROADS BEYOND", "Duskmoor Marsh", "#9fd8c8");
+    if (enteringCinder) this.setBanner("ROADS BEYOND", "Cinderfall Pass", "#ff9b5a");
+    if (enteringFrost) this.setBanner("ROADS BEYOND", "Frostmere Hollow", "#9fd8f0");
     this.save();
     this.camera.x = this.clampCam(this.player.x - CFG.VIEW_W / 2, this.area.w * CFG.TILE - CFG.VIEW_W);
     this.camera.y = this.clampCam(this.player.y - CFG.VIEW_H / 2, this.area.h * CFG.TILE - CFG.VIEW_H);
@@ -298,6 +331,191 @@ const Game = {
   clampCam(v, max) { return Math.max(0, Math.min(max, v)); },
 
   T_HACK() { return 32; }, // tile size (kept numeric for lighting math)
+
+  // ------------------------------------------------ backpack & gear
+  addToBag(item) {
+    const def = item.kind === "armor"
+      ? Content.ARMORS.find((a) => a.id === item.armorId)
+      : CFG.WEAPON_TYPES[item.weaponType].tiers[item.tier];
+    if (!def) return false;
+    item.name = def.name;
+    const dup = this.player.bag.findIndex((b) =>
+      b.kind === item.kind &&
+      (item.kind === "armor" ? b.armorId === item.armorId : b.weaponType === item.weaponType && b.tier === item.tier));
+    if (dup !== -1) { this.toast(def.name + " \u2014 already carried.", "#a8a090"); return true; }
+    this.player.bag.push(item);
+    this.toast(def.name + " added to the backpack! [B] to equip.", "#c8b0ff");
+    return true;
+  },
+
+  equipItem(i) {
+    const item = this.player.bag[i];
+    if (!item) return;
+    const p = this.player;
+    if (item.kind === "armor") {
+      const def = Content.ARMORS.find((a) => a.id === item.armorId);
+      if (!def) return;
+      p.armor = { id: def.id, name: def.name, dr: def.dr };
+      this.toast(def.name + " worn \u2014 " + Math.round(def.dr * 100) + "% damage blocked.", "#9fe0c8");
+    } else {
+      p.weaponType = item.weaponType;
+      if (item.weaponType === "sword") p.swordTier = Math.max(p.swordTier, item.tier || 0);
+      else p.wtiers[item.weaponType] = Math.max(p.wtiers[item.weaponType] || 0, item.tier);
+      const wt = CFG.WEAPON_TYPES[item.weaponType];
+      const tierNow = item.weaponType === "sword" ? p.swordTier : p.wtiers[item.weaponType];
+      this.toast(wt.tiers[Math.min(tierNow, wt.tiers.length - 1)].name + " equipped.", "#c8b0ff");
+    }
+    this.save();
+    this.checkCharters();
+  },
+
+  // ------------------------------------------------ goal charters
+  // Three-tier goal ladders per level (Content.CHARTERS). Counters live in
+  // Game.charter; goals auto-claim their reward the moment they're met.
+  charterKill(type) {
+    const a = this.areaId;
+    this.charter.kills[a] = (this.charter.kills[a] || 0) + 1;
+    this.charter.types[type] = (this.charter.types[type] || 0) + 1;
+    this.checkCharters();
+    this.bountyTick("kill", a, 1);
+  },
+
+  charterCoin(n) {
+    const a = this.areaId;
+    this.charter.coins[a] = (this.charter.coins[a] || 0) + n;
+    this.checkCharters();
+    this.bountyTick("coin", a, n);
+  },
+
+  charterChest() {
+    const a = this.areaId;
+    this.charter.chests[a] = (this.charter.chests[a] || 0) + 1;
+    this.checkCharters();
+    this.bountyTick("chest", a, 1);
+  },
+
+  charterHarvest() {
+    this.charter.harvest = (this.charter.harvest || 0) + 1;
+    this.checkCharters();
+    this.bountyTick("harvest", this.areaId, 1);
+  },
+
+  charterProgress(ch, goal) {
+    const c = this.charter || {};
+    switch (goal.type) {
+      case "kill": return c.kills[ch.area] || 0;
+      case "coin": return c.coins[ch.area] || 0;
+      case "chest": return c.chests[ch.area] || 0;
+      case "harvest": return c.harvest || 0;
+      case "slay": return (c.types || {})[goal.enemy] || 0;
+      case "level": return this.player.level;
+      case "flag": return this.flags[goal.key] ? 1 : 0;
+      case "gear": return this.hasGear(goal.item) ? 1 : 0;
+    }
+    return 0;
+  },
+
+  hasGear(item) {
+    if (!item || !this.player) return false;
+    const p = this.player;
+    if (item.kind === "armor") {
+      if (p.armor && p.armor.id === item.armorId) return true;
+      return (p.bag || []).some((b) => b.kind === "armor" && b.armorId === item.armorId);
+    }
+    const tier = p.weaponType === item.weaponType
+      ? (item.weaponType === "sword" ? p.swordTier : (p.wtiers[item.weaponType] || 0)) : -1;
+    if (tier >= item.tier) return true;
+    return (p.bag || []).some((b) => b.kind === "weapon" && b.weaponType === item.weaponType && b.tier >= item.tier);
+  },
+
+  isCharterDone(area, i) { return (this.charter.done || []).includes(area + ":" + i); },
+
+  charterCount() {
+    let done = 0, total = 0;
+    for (const ch of Content.CHARTERS) {
+      total += ch.tiers.length;
+      for (let i = 0; i < ch.tiers.length; i++) if (this.isCharterDone(ch.area, i)) done++;
+    }
+    return { done, total };
+  },
+
+  checkCharters() {
+    if (!this.player || !this.charter) return;
+    for (const ch of Content.CHARTERS) {
+      for (let i = 0; i < ch.tiers.length; i++) {
+        const key = ch.area + ":" + i;
+        if (this.charter.done.includes(key)) continue;
+        const goal = ch.tiers[i];
+        if (this.charterProgress(ch, goal) >= goal.need) {
+          this.charter.done.push(key);
+          this.grantCharterReward(ch, goal);
+        }
+      }
+    }
+  },
+
+  grantCharterReward(ch, goal) {
+    const r = goal.reward || {};
+    const p = this.player;
+    const bits = [];
+    if (r.coins) { p.coins += r.coins; this.stats.coinsEarned += r.coins; bits.push(`+${r.coins}c`); }
+    if (r.duskShards) { p.duskShards += r.duskShards; bits.push(`+${r.duskShards} Dusk`); }
+    if (r.essence) { p.essence += r.essence; bits.push(`+${r.essence} Essence`); }
+    if (r.item) {
+      const item = Object.assign({}, r.item);
+      const name = item.kind === "armor"
+        ? (Content.ARMORS.find((a) => a.id === item.armorId) || {}).name
+        : (CFG.WEAPON_TYPES[item.weaponType].tiers[item.tier] || {}).name;
+      this.addToBag(item);
+      bits.push(name || "gear");
+    }
+    AudioSys.sfx.levelup();
+    this.toast(`CHARTER — ${goal.title} complete! ${bits.join(" · ")}`, ch.color || "#ffe27a");
+    this.particles.levelBurst(p.x, p.y);
+    if (ch.tiers.every((g, i) => this.isCharterDone(ch.area, i)))
+      this.setBanner("CHARTER COMPLETE", ch.name, ch.color || "#ffe27a");
+    this.save();
+  },
+
+  openGoals() {
+    if (this.state !== "play") return;
+    this.goals = { sel: 0 };
+    this.state = "goals";
+    Input._justPressed.delete("KeyG");
+    AudioSys.sfx.dialog();
+  },
+
+  updateGoals(dt) {
+    if (!this.goals) { this.state = "play"; return; }
+    const n = Content.CHARTERS.length;
+    if (Input.pressed("ArrowUp", "KeyW")) { this.goals.sel = (this.goals.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
+    if (Input.pressed("ArrowDown", "KeyS")) { this.goals.sel = (this.goals.sel + 1) % n; AudioSys.sfx.dialog(); }
+    if (Input.pressed("Escape", "KeyG", "KeyB")) { this.goals = null; this.state = "play"; }
+  },
+
+  openBag() {
+    if (this.state !== "play") return;
+    this.bag = { sel: 0 };
+    this.state = "bag";
+    // consume the opener: updateBag() runs later this same frame and would
+    // otherwise read KeyB as "toggle closed"
+    Input._justPressed.delete("KeyB");
+    AudioSys.sfx.chest();
+  },
+
+  updateBag(dt) {
+    if (!this.bag) { this.state = "play"; return; }
+    const bag = this.player.bag;
+    if (bag.length === 0) {
+      if (Input.pressed("KeyB", "Escape", "Enter", "KeyE")) { this.bag = null; this.state = "play"; }
+      return;
+    }
+    const b = this.bag;
+    if (Input.pressed("ArrowUp", "KeyW")) { b.sel = (b.sel - 1 + bag.length) % bag.length; AudioSys.sfx.dialog(); }
+    if (Input.pressed("ArrowDown", "KeyS")) { b.sel = (b.sel + 1) % bag.length; AudioSys.sfx.dialog(); }
+    if (Input.pressed("Escape", "KeyB")) { this.bag = null; this.state = "play"; return; }
+    if (Input.pressed("Enter", "KeyE", "Space")) this.equipItem(b.sel);
+  },
 
   // ------------------------------------------------ autosave
   // A save is only "safe" when the world isn't mid-crisis: not during a
@@ -376,7 +594,87 @@ const Game = {
     else if (n === 2) this.setBanner("QUEST UPDATED", "Find the Iron Key in Deepwood, to the north");
     else if (n === 3) this.setBanner("QUEST UPDATED", "Open Ember Cavern in the east and defeat its warden");
     else if (n === 4) this.setBanner("QUEST UPDATED", "Return the Ember Shard to the beacon");
+    else if (n === 5) this.setBanner("CHAPTER TWO", "Wake the Cinder Beacon — west, beyond the cinder gate", "#ff9b5a");
+    else if (n === 6) this.setBanner("QUEST UPDATED", "The Frostmere Beacon — north, past the frozen gate", "#9fd8f0");
+    else if (n === 7) this.setBanner("QUEST UPDATED", "Return to the Crossroads beacon", "#ffe27a");
+    else if (n === 8) {
+      this.setBanner("THE LATTICE REBORN", "Roads Beyond — bounties await", "#7af2dc");
+      if (!this.quest.bounty) this.assignBounty();
+    }
     this.save();
+    this.advanceBeaconMissions();
+  },
+
+  // ---- Chapter Two: beacons, the finale, and the endless bounties ----
+  // If a beacon was already lit out of order, skip straight past its mission.
+  advanceBeaconMissions() {
+    const b = this.flags.beacons || {};
+    if (this.quest.stage === 5 && b.cinderfall) this.setStage(6);
+    else if (this.quest.stage === 6 && b.frostmere) this.setStage(7);
+  },
+
+  useBeacon(bc) {
+    const area = this.areaId;
+    if ((this.flags.beacons || {})[area]) {
+      this.toast("This beacon already burns.", "#ffd94a");
+      return;
+    }
+    if (area === "frostmere" && !(this.charter.types.rimemaul > 0)) {
+      this.showDialog("The Frost Beacon", [
+        "Hoarfrost seals the bowl solid — old, deliberate frost.",
+        "Somewhere in the hollow, the Rimemaul still breathes. Break its keep, and the ice will thaw.",
+      ]);
+      return;
+    }
+    this.flags.beacons = this.flags.beacons || {};
+    this.flags.beacons[area] = true;
+    AudioSys.sfx.levelup();
+    this.particles.burst(World.px(bc.tx), World.px(bc.ty) - 10, "#ffb050", 26, 150);
+    this.particles.levelBurst(this.player.x, this.player.y);
+    this.player.heal(60, this);
+    this.player.coins += 60; this.stats.coinsEarned += 60;
+    this.player.duskShards += 2;
+    this.toast("Beacon lit — +60 coins, +2 Dusk Shards. The ring widens.", "#ffd94a");
+    this.setBanner("BEACON LIT", this.area.name, "#ff9b5a");
+    this.advanceBeaconMissions();
+    this.save();
+    this.checkCharters();
+  },
+
+  // one bounty at a time, cycling the pool so the loop stays varied
+  assignBounty() {
+    const pool = Content.BOUNTIES;
+    this.quest.bountyN = (this.quest.bountyN || 0) + 1;
+    const b = pool[(this.quest.bountyN - 1) % pool.length];
+    this.quest.bounty = {
+      key: b.key, type: b.type, area: b.area, need: b.need, have: 0,
+      coins: b.coins, dusk: b.dusk, label: b.label,
+    };
+  },
+
+  claimBounty() {
+    const b = this.quest.bounty;
+    if (!b || b.have < b.need) return;
+    AudioSys.sfx.levelup();
+    this.player.coins += b.coins; this.stats.coinsEarned += b.coins;
+    this.player.duskShards += b.dusk;
+    this.particles.levelBurst(this.player.x, this.player.y);
+    this.toast(`Bounty paid — +${b.coins} coins, +${b.dusk} Dusk Shards.`, "#ffd94a");
+    this.assignBounty();
+    this.toast("New bounty — " + this.quest.bounty.label, "#b89aff");
+    this.save();
+  },
+
+  // every kill / coin / cache / harvest feeds the active bounty
+  bountyTick(type, area, n) {
+    const b = this.quest.bounty;
+    if (!b || this.quest.stage < 8) return;
+    if (b.type !== type) return;
+    if (b.area && b.area !== area) return;
+    const before = b.have;
+    b.have = Math.min(b.need, b.have + (n || 1));
+    if (before < b.need && b.have >= b.need)
+      this.toast("Bounty complete — claim it at the Crossroads beacon.", "#ffd94a");
   },
 
   questText() {
@@ -387,13 +685,21 @@ const Game = {
       case 2: return ch + "Iron Key \u2014 Deepwood, north";
       case 3: return ch + "Warden — Ember Cavern, east";
       case 4: return ch + "Shard \u2192 the beacon";
-      case 5: return "Roads Beyond \u2014 the lattice stirs (freeplay)";
+      case 5: return "Ch.2 Wake the Cinder Beacon (west)";
+      case 6: return "Ch.2 The Frostmere Beacon (north)";
+      case 7: return "Ch.2 Return to the Crossroads beacon";
+      case 8: {
+        const b = this.quest.bounty;
+        if (!b) return "Roads Beyond";
+        return `Bounty: ${b.label} (${Math.min(b.have, b.need)}/${b.need})`;
+      }
     }
     return "";
   },
 
   chapterName() {
-    if (this.quest.stage >= 5) return "Roads Beyond";
+    if (this.quest.stage >= 5 && this.quest.stage < 8) return "Chapter Two — The Lattice";
+    if (this.quest.stage >= 8) return "Roads Beyond";
     const lv = Content.LEVELS.find((l) => l.status === "live" || l.status === "live-partial");
     return "The Dimming Crossroads";
   },
@@ -425,6 +731,23 @@ const Game = {
       case 2: return { area: "overworld", x: World.px(40), y: World.px(7), label: "Iron Key chest" };
       case 3: return this.flags.bossDead ? null : { area: "cavern", x: World.px(35), y: World.px(9), label: "The Stone Warden" };
       case 4: return { area: "overworld", x: World.px(12), y: World.px(32), label: "The beacon" };
+      case 5: {
+        const bc = (World.areas.cinderfall.beacons || [])[0];
+        return bc ? { area: "cinderfall", x: World.px(bc.tx), y: World.px(bc.ty), label: "The cinder beacon" } : null;
+      }
+      case 6: {
+        if (!(this.charter.types.rimemaul > 0))
+          return { area: "frostmere", x: World.px(21), y: World.px(30), label: "The Rimemaul" };
+        const bc = (World.areas.frostmere.beacons || [])[0];
+        return bc ? { area: "frostmere", x: World.px(bc.tx), y: World.px(bc.ty), label: "The frost beacon" } : null;
+      }
+      case 7: return { area: "overworld", x: World.px(12), y: World.px(32), label: "The Crossroads beacon" };
+      case 8: {
+        const bb = this.quest.bounty;
+        return bb && bb.have >= bb.need
+          ? { area: "overworld", x: World.px(12), y: World.px(32), label: "Claim your bounty" }
+          : null;
+      }
       default: return null; // freeplay: the valley is yours
     }
   },
@@ -476,7 +799,19 @@ const Game = {
     for (const s of this.area.signs)
       consider(World.px(s.tx), World.px(s.ty), "E \u2014 Read", () => this.readSign(s));
     if (this.area.shrine)
-      consider(World.px(this.area.shrine.tx), World.px(this.area.shrine.ty), this.phase() === "night" || this.phase() === "dusk" ? "E \u2014 Sleep" : "E \u2014 Pray", () => this.useShrine());
+    if (this.area.shrine) {
+      let shLabel = this.phase() === "night" || this.phase() === "dusk" ? "E — Sleep" : "E — Pray";
+      const claimable = this.quest.stage >= 8 && this.quest.bounty && this.quest.bounty.have >= this.quest.bounty.need;
+      if (this.player.hasShard && this.quest.stage === 4) shLabel = "E — Return the shard";
+      else if (this.quest.stage === 7) shLabel = "E — The last watch";
+      else if (claimable) shLabel = "E — Claim bounty";
+      consider(World.px(this.area.shrine.tx), World.px(this.area.shrine.ty), shLabel, () => this.useShrine());
+    }
+    for (const bc of this.area.beacons || []) {
+      if ((this.flags.beacons || {})[this.areaId]) continue; // already burning
+      const sealed = this.areaId === "frostmere" && !(this.charter.types.rimemaul > 0);
+      consider(World.px(bc.tx), World.px(bc.ty), sealed ? "E — Frozen" : "E — Relight", () => this.useBeacon(bc));
+    }
     for (const n of this.npcs)
       consider(n.x, n.y, "E \u2014 Talk", () => this.talkTo(n));
     for (const pl of this.area.farm || []) {
@@ -495,6 +830,7 @@ const Game = {
   },
 
   openChest(c) {
+    this.charterChest();
     c.open = true;
     AudioSys.sfx.chest();
     const loot = (this.area.chestLoot || {})[`${c.tx}_${c.ty}`] || { kind: "coins", name: "10 coins" };
@@ -523,6 +859,14 @@ const Game = {
         for (let i = 0; i < 14; i++) drop(new Pickup("coin", cx + (Math.random() - 0.5) * 24, cy));
         drop(new Pickup("heart", cx + 12, cy));
         break;
+      case "weapon":
+        drop(new Pickup("gear", cx, cy, 1, { kind: "weapon", weaponType: loot.weaponType, tier: loot.tier || 0 }));
+        this.save();
+        break;
+      case "armor":
+        drop(new Pickup("gear", cx, cy, 1, { kind: "armor", armorId: loot.armorId }));
+        this.save();
+        break;
       case "treasure":
         drop(new Pickup("potion", cx - 8, cy, 3));
         for (let i = 0; i < 6; i++) drop(new Pickup("coin", cx + 10, cy));
@@ -536,17 +880,44 @@ const Game = {
   },
 
   useShrine() {
-    if (this.player.hasShard && this.quest.stage >= 4) {
+    // ---- Chapter One finale: the crossroad beacon drinks the shard ----
+    if (this.player.hasShard && this.quest.stage === 4) {
       this.showDialog("The Shrine", [
         "You lift the Ember Shard to the ancient stone...",
-        "...and it drinks the light. The crystal blazes like a small sun \u2014 warmth spills across the valley like sunrise.",
-        "Far away, deep beneath the hills, something old and heavy finally lies down to rest.",
+        "...and it drinks the light. The crystal blazes like a small sun — warmth spills across the valley like sunrise.",
+        "The lattice answers. Far to the west and the north, two old braziers flicker awake, waiting for a keeper's hand.",
       ], () => {
         AudioSys.sfx.levelup();
-        this.state = "victory";
+        this.flags.beaconLit = true;
+        this.checkCharters();
         AudioSys.playMusic("overworld");
         this.particles.levelBurst(this.player.x, this.player.y);
+        this.toast("CHAPTER TWO — relight the two outer beacons.", "#ffd88a");
+        this.setStage(5);
       });
+      return;
+    }
+    // ---- Chapter Two finale: every beacon burning ----
+    if (this.quest.stage === 7) {
+      this.showDialog("The Crossroads Beacon", [
+        "Three braziers. One lattice. The light runs between them like a vein of gold.",
+        "The Dusk pulls back from the ring — not gone, never gone, but held. The valley breathes.",
+        "The beacon turns its warmth on you: “Keeper. The roads are yours. Bring me work, and I will pay.”",
+      ], () => {
+        AudioSys.sfx.levelup();
+        this.flags.lattice = true;
+        this.particles.levelBurst(this.player.x, this.player.y);
+        this.player.heal(this.player.maxHp, this);
+        this.player.coins += 150; this.stats.coinsEarned += 150;
+        this.player.duskShards += 3;
+        this.toast("Lattice reborn — +150 coins, +3 Dusk Shards. Bounties unlocked.", "#ffd94a");
+        this.setStage(8);
+      });
+      return;
+    }
+    // ---- endless bounties: claim at the beacon ----
+    if (this.quest.stage >= 8 && this.quest.bounty && this.quest.bounty.have >= this.quest.bounty.need) {
+      this.claimBounty();
       return;
     }
     // sleeping through the night (crops keep growing)
@@ -589,6 +960,39 @@ const Game = {
         g.player.swordTier = 1;
         g.toast("Iron Sword equipped \u2014 +4 damage!", "#e8e2d0");
         g.particles.sparks(g.player.x, g.player.y - 16, "#c8d0dc", 10);
+      },
+    },
+    {
+      id: "shortbow", name: "Short Bow",
+      desc: "Fires arrows along your facing \u2014 aim by moving. ATK 7.",
+      cost: 30,
+      can: (g) => !(g.player.bag || []).some((b) => b.kind === "weapon" && b.weaponType === "bow") && g.player.weaponType !== "bow",
+      denyText: "Your quiver already carries a bow.",
+      buy: (g) => {
+        g.addToBag({ kind: "weapon", weaponType: "bow", tier: 0 });
+        g.toast("Short Bow added to the backpack! [B] to equip.", "#c8b0ff");
+      },
+    },
+    {
+      id: "wand", name: "Gnarled Stick",
+      desc: "A wand that took a liking to you. Casts bolts. ATK 11.",
+      cost: 25,
+      can: (g) => !(g.player.bag || []).some((b) => b.kind === "weapon" && b.weaponType === "wand") && g.player.weaponType !== "wand",
+      denyText: "The stick would be jealous.",
+      buy: (g) => {
+        g.addToBag({ kind: "weapon", weaponType: "wand", tier: 0 });
+        g.toast("Gnarled Stick added to the backpack! [B] to equip.", "#c8b0ff");
+      },
+    },
+    {
+      id: "leather", name: "Leather Vest",
+      desc: "Blocks 10% of incoming damage. Wear it from the backpack.",
+      cost: 45,
+      can: (g) => !(g.player.bag || []).some((b) => b.kind === "armor" && b.armorId === "leather") && !(g.player.armor && g.player.armor.id === "leather"),
+      denyText: "You already wear that leather.",
+      buy: (g) => {
+        g.addToBag({ kind: "armor", armorId: "leather" });
+        g.toast("Leather Vest added to the backpack! [B] to wear.", "#9fe0c8");
       },
     },
     {
@@ -688,7 +1092,7 @@ const Game = {
   ],
 
   openShop() {
-    this.shop = { sel: 0, rows: null };
+    this.shop = { sel: 0, rows: null, top: 0, mx: -1, my: -1 };
     this.state = "shop";
     AudioSys.sfx.chest();
   },
@@ -725,19 +1129,26 @@ const Game = {
     const n = this.SHOP_ITEMS.length;
     if (Input.pressed("ArrowUp", "KeyW")) { s.sel = (s.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
     if (Input.pressed("ArrowDown", "KeyS")) { s.sel = (s.sel + 1) % n; AudioSys.sfx.dialog(); }
+    // mouse wheel scrolls the catalogue one row at a time
+    if (Input.mouse.wheel) {
+      s.sel = Math.max(0, Math.min(n - 1, s.sel + Input.mouse.wheel));
+      Input.mouse.wheel = 0;
+      AudioSys.sfx.dialog();
+    }
     if (Input.pressed("Escape", "KeyQ")) { this.shop = null; this.state = "play"; return; }
-    // mouse: hover selects, click buys
+    // mouse: moving the pointer onto a row chooses it; a CLICK buys it.
+    // hover alone never buys — that "auto-click" made the market unusable.
     if (s.rows) {
       const m = Input.mouse;
-      let hover = -1;
-      for (let i = 0; i < s.rows.length; i++) {
-        const r = s.rows[i];
-        if (m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h) { hover = i; break; }
+      const moved = s.mx !== m.x || s.my !== m.y;
+      for (const r of s.rows) {
+        if (m.x >= r.x && m.x <= r.x + r.w && m.y >= r.y && m.y <= r.y + r.h) {
+          if (moved || m.clicked) s.sel = r.i;
+          if (m.clicked) { this.shopBuy(r.i); return; }
+          break;
+        }
       }
-      if (hover >= 0) {
-        if (hover !== s.sel && Input.mouse.down) s.sel = hover;
-        if (Input.mouse.clicked) { s.sel = hover; this.shopBuy(hover); return; }
-      }
+      s.mx = m.x; s.my = m.y;
     }
     if (Input.pressed("Enter", "KeyE", "Space")) this.shopBuy(s.sel);
   },
@@ -800,8 +1211,31 @@ const Game = {
         "His fists crack stone \u2014 roll away from the flash, and when the ground trembles, move.",
         "And hero... give the warden peace, not hatred. He was ours once.",
       ]);
+    } else if (q.stage === 4) {
+      this.showDialog("Elder Rowan", ["The shard, hero. Take it to the Crossroads stone and set the fire back in the world."]);
+    } else if (q.stage === 5) {
+      this.showDialog("Elder Rowan", [
+        "It drank the shard's light, and the lattice stirred!" + " Two outer braziers woke with it.",
+        "One waits in Cinderfall Pass, down the WEST road: ash underfoot, lava that kills, and beasts that love the heat.",
+        "Relight it. The ring widens with every beacon, and the Dusk pulls back a little further.",
+      ]);
+    } else if (q.stage === 6) {
+      this.showDialog("Elder Rowan", [
+        "The Cinder beacon burns? Then the ring holds on the west side.",
+        "The frost beacon lies north past the frozen gate. My grandmother called it the Cold Watch.",
+        "A Rimemaul keeps it — the old songs say its hoarfrost seals the bowl itself.",
+        "Kill it, or the brazier will never take a flame.",
+      ]);
+    } else if (q.stage === 7) {
+      this.showDialog("Elder Rowan", [
+        "Both outer beacons lit? Then the lattice is whole again, hero.",
+        "Return to the Crossroads stone. Let it see what you have done.",
+      ]);
     } else {
-      this.showDialog("Elder Rowan", ["The watch is over...? Then the shrine, hero. Set the fire back in the world."]);
+      this.showDialog("Elder Rowan", [
+        "The roads are yours now. The beacon pays bounties to keep them safe.",
+        "Slay, harvest, forage — the stone counts, and it pays. The Dusk never truly ends; neither does the work.",
+      ]);
     }
   },
 
@@ -1005,6 +1439,7 @@ const Game = {
     this.player.coins += value;
     this.stats.coinsEarned += value;
     this.player.essence += 1; // Harvest Essence feeds the endless tracks
+    this.charterHarvest();
     AudioSys.sfx.coin();
     AudioSys.sfx.heart();
     this.dmgNums.add(cx, cy - 20, "+" + value, "#ffd94a");
@@ -1037,6 +1472,8 @@ const Game = {
 
     // global keys
     if (Input.pressed("KeyM")) AudioSys.toggleMute();
+    if (Input.pressed("KeyB") && this.state === "play") this.openBag();
+    if (Input.pressed("KeyG") && this.state === "play") this.openGoals();
     if (Input.pressed("Escape", "KeyP")) {
       if (this.state === "play") {
         this.autoSaveNow(true);   // pausing is a natural checkpoint
@@ -1061,6 +1498,8 @@ const Game = {
       case "prologue": this.updatePrologue(dt); break;
       case "shop": this.updateShop(dt); break;
       case "plant": this.updatePlant(dt); break;
+      case "bag": this.updateBag(dt); break;
+      case "goals": this.updateGoals(dt); break;
     }
 
     // fade transitions
@@ -1182,10 +1621,20 @@ const Game = {
     this.particles.update(dt);
     this.dmgNums.update(dt);
 
-    // stairs out of the cavern
+    // stairs + realm portals (each area declares where its gates lead)
     if (this.areaGraceT <= 0) {
       const ch = this.area.map[World.tileOf(p.y)]?.[World.tileOf(p.x)];
       if (ch === "S") this.queueSwitch(() => this.enterArea("overworld", "fromCavern"));
+      const ex = this.area.exits && this.area.exits[ch];
+      if (ex) {
+        // realm portals commit after a short stand — a hero backing up mid-fight
+        // shouldn't tumble through a level exit by accident
+        this.portalT = (this.portalT || 0) + dt;
+        if (this.portalT >= 0.35) {
+          this.portalT = 0;
+          this.queueSwitch(() => this.enterArea(ex.to, ex.entry));
+        }
+      } else this.portalT = 0;
     }
 
     // boss fight trigger
@@ -1252,6 +1701,7 @@ const Game = {
   draw() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
+    if (this.state === "bag" || this.state === "goals") { this.drawWorld(ctx); return; }
     if (this.state === "prologue" && this.prologue) {
       UI.prologueArt(ctx, this.prologue.page, this.time, this);
       return;
@@ -1272,6 +1722,8 @@ const Game = {
     if (this.state === "pause") UI.pause(ctx, this);
     if (this.state === "shop") UI.shop(ctx, this);
     if (this.state === "plant") UI.plantMenu(ctx, this);
+    if (this.state === "bag") UI.bagMenu(ctx, this);
+    if (this.state === "goals") UI.goalsMenu(ctx, this);
     if (this.state === "gameover") UI.gameOver(ctx, this);
 
     // fade
@@ -1352,6 +1804,8 @@ const Game = {
     const draws = [];
     for (const c of this.area.chests)
       draws.push({ y: World.px(c.ty), fn: () => snapEnt(() => Sprites.chest(ctx, c.tx * 32, c.ty * 32, c.open), c.tx * 32, c.ty * 32) });
+    for (const bc of this.area.beacons || [])
+      draws.push({ y: World.px(bc.ty), fn: () => Sprites.beaconFlame(ctx, World.px(bc.tx), World.px(bc.ty), this.time, !!(this.flags.beacons || {})[this.areaId]) });
     for (const pl of this.area.farm || [])
       if (pl.crop) draws.push({ y: World.px(pl.ty), fn: () => snapEnt(() => Sprites.crop(ctx, pl, this.plotStage(pl), this.time), World.px(pl.tx), World.px(pl.ty)) });
     // fences, signposts & tree canopies — Y-sorted so you walk behind them
@@ -1386,8 +1840,12 @@ const Game = {
     if (qtM && qtM.area === this.areaId && !this.questTargetNear(qtM)) Sprites.questMarker(ctx, qtM.x, qtM.y, t);
 
     // projectiles
-    for (const pr of this.projectiles)
-      pr.kind === "bolt" ? Sprites.bolt(ctx, pr, t) : Sprites.rockProj(ctx, pr, t);
+    for (const pr of this.projectiles) {
+      if (pr.kind === "bolt") Sprites.bolt(ctx, pr, t);
+      else if (pr.kind === "arrow") Sprites.arrowProj(ctx, pr, t);
+      else if (pr.kind === "pbolt") Sprites.playerBolt(ctx, pr, t);
+      else Sprites.rockProj(ctx, pr, t);
+    }
 
     this.particles.draw(ctx);
 
@@ -1511,7 +1969,14 @@ const Game = {
       for (const nl of this.area.nightLights) light(nl.x, nl.y, 120, false);
       if (this.area.shrine) light(World.px(this.area.shrine.tx), this.area.shrine.ty * this.T_HACK() + 16, this.shrineRadius(), true);
     }
-    for (const pr of this.projectiles) if (pr.kind === "bolt") light(pr.x, pr.y, 70, true);
+    // cinderfall: lava and ember crystals glow through the ash-dark
+    for (const lt of this.area.lavaTiles || []) light(World.px(lt.tx), World.px(lt.ty), 95, true);
+    for (const ct of this.area.crystalTiles || []) light(World.px(ct.tx), World.px(ct.ty), 80, true);
+    for (const bc of this.area.beacons || []) {
+      const lit = !!(this.flags.beacons || {})[this.areaId];
+      light(World.px(bc.tx), World.px(bc.ty) - 8, lit ? 180 : 54, lit);
+    }
+    for (const pr of this.projectiles) if (pr.kind === "bolt" || pr.kind === "pbolt") light(pr.x, pr.y, 70, true);
     for (const pk of this.pickups) if (pk.type === "shard") light(pk.x, pk.y, 120, true);
     octx.globalCompositeOperation = "source-over";
     ctx.drawImage(off, 0, 0);

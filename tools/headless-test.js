@@ -56,7 +56,7 @@ for (const f of files) src += fs.readFileSync(path.join(__dirname, "..", "js", f
 
 // eslint-disable-next-line no-eval
 const run = eval(`(function(){${src}\nreturn {CFG, Input, AudioSys, Sprites, World, UI, Game, Pickup, Projectile, Enemy, Player, ParticleSystem, DamageNumbers, Content};})()`);
-const { CFG, Input, World, Game, Enemy, Content } = run;
+const { CFG, Input, World, Game, Enemy, Pickup, Content, UI } = run;
 
 // ---------- tiny assert helpers ----------
 let passed = 0, failed = 0;
@@ -274,12 +274,14 @@ Game.player.hasShard = true; // pick up shard instantly
 Game.enterArea("overworld", "start");
 Game.player.x = World.px(12); Game.player.y = World.px(31); // next to shrine (12,32)
 const shr = Game.nearestInteractable();
-ok(shr && shr.label.includes("Pray"), "shrine prompt appears");
+ok(shr && shr.label.includes("Return the shard"), "shrine offers the shard return");
 shr.act();
 ok(Game.state === "dialog", "shrine dialog opens");
 guard = 0;
 while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
-ok(Game.state === "victory", "victory screen after placing shard");
+ok(Game.state === "play", "relighting the beacon does NOT end the game");
+ok(Game.quest.stage === 5, "Chapter Two begins (stage 5)");
+ok(Game.flags.beaconLit === true, "crossroads beacon recorded as lit");
 
 section("death & respawn");
 Game.startNew();
@@ -319,11 +321,29 @@ ok(Game.player.dmg === dmg0 + 4, "iron sword: +4 damage");
 // iron sword again -> denied (already owned)
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.coins === 155, "cannot buy iron sword twice");
-// item 2: whetstone
+// item 2: short bow — starter ranged weapon into the backpack
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.coins === 125 && Game.player.bag.some((b) => b.name === "Short Bow"), "buy Short Bow (30c) into the backpack");
+Game.equipItem(Game.player.bag.findIndex((b) => b.name === "Short Bow"));
+ok(Game.player.weaponType === "bow" && Game.player.dmg === CFG.WEAPON_TYPES.bow.tiers[0].dmg, "Short Bow equips from the backpack (ATK 7)");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.coins === 125, "cannot buy the Short Bow twice");
+Game.player.weaponType = "sword"; // back to the blade for the shop math
+// item 3: gnarled stick — starter wand
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.coins === 100 && Game.player.bag.some((b) => b.name === "Gnarled Stick"), "buy Gnarled Stick (25c) into the backpack");
+// item 4: leather vest — starter armor
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.coins === 55 && Game.player.bag.some((b) => b.name === "Leather Vest"), "buy Leather Vest (45c) into the backpack");
+// item 5: boots
+Game.player.coins += 100; // fund the rest of the tour
 press("ArrowDown"); frames(1); release("ArrowDown");
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.boots === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * (1 + CFG.BOOTS.BONUS)) < 0.01, "Traveler's Boots: +5% speed");
-// item 3: heart tonic
+// item 6: heart tonic
 press("ArrowDown"); frames(1); release("ArrowDown");
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.heartBought === true && Game.player.maxHp === 120 && Game.player.hp === 120, "heart tonic: +20 max HP, full heal");
@@ -515,7 +535,11 @@ Game.quest.stage = 4;
 qt = Game.questTarget();
 ok(Math.abs(qt.x - World.px(12)) < 1 && Math.abs(qt.y - World.px(32)) < 1, "stage 4: marker on the beacon");
 Game.quest.stage = 5;
-ok(Game.questTarget() === null, "freeplay: no nagging marker");
+qt = Game.questTarget();
+ok(qt && qt.area === "cinderfall", "stage 5: marker on the cinder beacon");
+Game.quest.stage = 8;
+Game.quest.bounty = { type: "kill", area: null, need: 2, have: 0, coins: 10, dusk: 1, label: "test" };
+ok(Game.questTarget() === null, "freeplay: no nagging marker while a bounty is in progress");
 // the guidance follows area: target in cavern shows while in cavern
 Game.flags.bossDead = false;
 Game.quest.stage = 3;
@@ -746,14 +770,15 @@ const shop2 = Game.npcs.find((n) => n.id === "smith");
 Game.player.x = shop2.x; Game.player.y = shop2.y - 30;
 Game.talkTo(shop2);
 ok(Game.state === "shop", "Bram's forge opens");
-for (let i = 0; i < 8; i++) { press("ArrowDown"); frames(1); release("ArrowDown"); }
+// jump straight to the temper track (robust against shop reordering)
+Game.shop.sel = Game.SHOP_ITEMS.findIndex((it) => it.id === "temper");
 const dmgBefore = Game.player.dmg;
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.temper === 1 && Game.player.dmg === dmgBefore + 2, "first temper: +2 damage, forever");
 ok(Game.player.duskShards === 6, "temper consumed 3 Dusk Shards");
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.temper === 2 && Game.player.dmg === dmgBefore + 4, "second temper stacks - the track has no cap");
-press("ArrowDown"); frames(1); release("ArrowDown");
+Game.shop.sel = Game.SHOP_ITEMS.findIndex((it) => it.id === "attune");
 const multBefore = Game.player.cropValueMult;
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.attune === 1 && Game.player.cropValueMult > multBefore, "attunement: +6% crop value, forever");
@@ -832,7 +857,9 @@ ok(Game.shrineTier() === 4, "tier 4 when the warden falls");
 ok(Game.shrineRadius() > 200, "beacon light radius grows with tier");
 Game.quest.stage = 5;
 ok(Game.shrineTier() === 5, "tier 5 in Roads Beyond freeplay");
-ok(Game.questText().includes("Roads Beyond"), "freeplay quest tracker shows the open road");
+Game.quest.stage = 8;
+Game.quest.bounty = { type: "kill", area: null, need: 4, have: 2, coins: 10, dusk: 1, label: "slay 4 test vermin" };
+ok(Game.questText().includes("Bounty"), "freeplay tracker shows the bounty line");
 
 section("map connectivity — every goal reachable on foot");
 // Regression for the sealed corridor: the cavern's north passage dead-ended
@@ -876,6 +903,127 @@ Game.player.x = World.px(24); Game.player.y = World.px(23); // corridor bottom
 press("KeyW"); frames(200); release("KeyW"); // ~3.3s of walking north
 ok(Game.player.y < World.px(16), "walking north through the corridor reaches the Bone Hall");
 
+section("Duskmoor Marsh — the second level");
+Game.startNew();
+ok(World.areas.moor && World.areas.moor.w === 44, "the moor area is built");
+ok(Content.LEVELS.some((l) => l.name.includes("Duskmoor") && l.status === "live"), "Duskmoor registered as a live Roads Beyond sector");
+// portal on the south trail
+ok(!World.isSolid(Game.area, 28, 46, Game), "the moor portal tile is walkable");
+ok(Game.area.moorGates && Game.area.moorGates.length === 2, "both portal tiles collected");
+// connectivity: village -> portal -> moor -> camp chests
+ok(bfsConnected(Game.area, Game, 14, 30, 28, 46), "overworld: the moor portal is reachable on foot");
+// step onto the portal -> area switch (portals commit after standing ~0.35s)
+Game.player.x = World.px(28); Game.player.y = World.px(46);
+frames(130); // grace + commit + fade
+ok(Game.areaId === "moor", "stepping on the portal enters the moor");
+ok(Game.player.x === World.px(21) && Game.player.y === World.px(4), "spawned at the moor's entry glade");
+ok(Game.enemies.filter((e) => e.type === "bogling").length === 8, "eight boglings haunt the moor");
+ok(Game.enemies.filter((e) => e.type === "stalker").length === 4, "four marsh stalkers lurk");
+ok(Game.enemies.filter((e) => e.type === "brute").length === 3, "three moor brutes patrol");
+// moor connectivity: entry -> each gear chest
+ok(bfsConnected(Game.area, Game, 21, 4, 24, 13), "moor: the Yew Bow chest is reachable (adjacent)");
+ok(bfsConnected(Game.area, Game, 21, 4, 23, 33), "moor: the Moor Iron Mail chest is reachable (adjacent)");
+// stepping back on the home portal returns to the overworld
+Game.player.x = World.px(21); Game.player.y = World.px(2);
+frames(130);
+ok(Game.areaId === "overworld", "the home portal returns to the overworld");
+// portal commit: a drive-by crossing (backing up mid-fight) must NOT exit the level
+Game.enterArea("moor", "fromOverworld");
+frames(40); // entry grace (0.55s) expires
+Game.player.x = World.px(21); Game.player.y = World.px(2);
+frames(12); // 0.2s on the stones — under the 0.35s commit
+ok(Game.areaId === "moor", "a quick step onto the portal doesn't leave the moor");
+frames(100); // keep standing: past the threshold + fade
+ok(Game.areaId === "overworld", "standing on the portal commits the trip home");
+
+section("weapons: bow & wand");
+Game.enterArea("moor", "fromOverworld");
+const bowTarget = new Enemy("bogling", Game.player.x + 150, Game.player.y);
+Game.enemies.push(bowTarget);
+const bowItem = { kind: "weapon", weaponType: "bow", tier: 1 };
+Game.addToBag(bowItem);
+ok(Game.player.bag.length === 1 && Game.player.bag[0].name === "Yew Bow", "Yew Bow added to the backpack");
+Game.equipItem(0);
+ok(Game.player.weaponType === "bow" && Game.player.dmg === CFG.WEAPON_TYPES.bow.tiers[1].dmg, "bow equipped: damage = Yew Bow 12");
+// fire: bow shoots a player-owned arrow
+Game.player.dir = "right";
+bowTarget.x = Game.player.x + 150; bowTarget.y = Game.player.y;
+const tHp = bowTarget.hp;
+press("Space"); frames(1); release("Space");
+ok(Game.projectiles.some((pr) => pr.kind === "arrow" && pr.owner === "player"), "the bow fires a hero-owned arrow");
+frames(90); // arrow flies 150px at 430px/s
+ok(bowTarget.hp < tHp, "the arrow hits the bogling at range");
+// wand: heavier bolt
+const wandTarget = new Enemy("bogling", Game.player.x - 160, Game.player.y);
+Game.enemies.push(wandTarget);
+Game.addToBag({ kind: "weapon", weaponType: "wand", tier: 0 });
+Game.equipItem(Game.player.bag.length - 1);
+ok(Game.player.weaponType === "wand" && Game.player.dmg === CFG.WEAPON_TYPES.wand.tiers[0].dmg, "wand equipped: damage = Gnarled Stick 11");
+Game.player.dir = "left";
+press("Space"); frames(1); release("Space");
+ok(Game.projectiles.some((pr) => pr.kind === "pbolt" && pr.owner === "player"), "the wand casts a hero-owned bolt");
+frames(150);
+ok(wandTarget.hp < CFG.ENEMIES.bogling.hp, "the bolt strikes at range");
+// switching back to the sword restores melee
+Game.player.weaponType = "sword";
+ok(Game.player.dmg === CFG.SWORDS[0].dmg, "sword damage restored when re-equipped");
+
+section("armor & gear system");
+Game.startNew();
+// armor drop from a moor enemy: force the drop table
+const brute = new Enemy("brute", Game.player.x + 60, Game.player.y);
+Game.enemies.push(brute);
+brute.hp = 1;
+const bruteCoins = Game.player.coins;
+const savedDuskChance = CFG.ENEMIES.brute.duskChance;
+const savedGearDrop = CFG.ENEMIES.brute.gearDrop;
+CFG.ENEMIES.brute.duskChance = 1; // deterministic: the brute always drops shards
+CFG.ENEMIES.brute.gearDrop = null; // deterministic bag: no random gear muddies the indices
+brute.takeHit(999, Game, brute.x, brute.y);
+CFG.ENEMIES.brute.duskChance = savedDuskChance;
+CFG.ENEMIES.brute.gearDrop = savedGearDrop;
+frames(150); // drops zip to the hero
+ok(Game.player.coins > bruteCoins, "moor brutes drop richer coins");
+ok(Game.player.duskShards >= 2, "brutes drop Dusk Shards (x2)");
+// regression: gear pickups must carry their item payload into the backpack
+// (the 5th constructor arg was once silently dropped — collect crashed)
+const gearPk = new Pickup("gear", Game.player.x + 10, Game.player.y, 1, { kind: "weapon", weaponType: "wand", tier: 1 });
+gearPk.auto = true;
+Game.pickups.push(gearPk);
+frames(40);
+ok(Game.player.bag.some((b) => b.name === "Ash Wand"), "a gear pickup lands in the backpack as its item");
+// the moor's Yew Bow chest delivers a real equippable through the same path
+Game.enterArea("moor", "fromOverworld");
+Game.player.x = World.px(23); Game.player.y = World.px(13);
+const yewChest = Game.area.chests.find((c) => c.tx === 24 && c.ty === 12);
+Game.openChest(yewChest);
+frames(80);
+ok(Game.player.bag.some((b) => b.name === "Yew Bow"), "the Yew Bow chest hands over the bow");
+// gear drop -> backpack -> equip
+Game.addToBag({ kind: "armor", armorId: "moormail" });
+ok(Game.player.bag.some((b) => b.name === "Moor Iron Mail"), "Moor Iron Mail added to the backpack");
+Game.equipItem(Game.player.bag.findIndex((b) => b.armorId === "moormail"));
+ok(Game.player.armor && Game.player.dr === 0.18, "armor worn: 18% damage reduction");
+// damage reduction works
+const hpBefore = Game.player.hp;
+Game.player.iframe = 0;
+Game.player.takeDamage(20, Game, Game.player.x - 10);
+ok(Game.player.hp === hpBefore - Math.max(1, Math.round(20 * 0.82)), "armor blocks 18% of incoming damage (20 -> 16)");
+// bag UI: B opens, arrows navigate, Enter equips, Esc closes
+press("KeyB"); frames(1); release("KeyB");
+ok(Game.state === "bag", "B opens the backpack");
+// the chest & wand items sit lower in the bag — select the mail explicitly
+Game.bag.sel = Game.player.bag.findIndex((b) => b.armorId === "moormail");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.armor && Game.player.armor.id === "moormail", "Enter equips the selected item");
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "play", "Esc closes the bag");
+// persistence through save/load
+Game.save();
+Game.continueGame();
+ok(Game.player.weaponType && Game.player.armor && Game.player.armor.id === "moormail", "gear + armor persist through save/load");
+ok(Game.player.bag.length >= 1, "backpack persists through save/load");
+
 section("dungeon expansion");
 Game.startNew();
 Game.player.hasKey = true;
@@ -894,6 +1042,298 @@ ok(World.isSolid(Game.area, 41, 8, Game) === false, "vault opens after the boss 
 const vc = Game.area.chests.find((c) => c.tx === 50 && c.ty === 7);
 Game.openChest(vc);
 ok(Game.pickups.filter((p) => p.type === "coin").length >= 14, "vault hoard spills coins");
+
+section("new terrains: ash, snow and ice");
+Game.startNew();
+ok(World.areas.cinderfall && World.areas.cinderfall.w === 40, "cinderfall pass is built");
+ok(World.areas.frostmere && World.areas.frostmere.w === 42, "frostmere hollow is built");
+// lava / basalt / crystals / frost rock are solid
+ok(World.isSolid(World.areas.cinderfall, 9, 7, Game), "lava pools are solid");
+ok(World.isSolid(World.areas.cinderfall, 5, 5, Game), "basalt spines are solid");
+ok(World.isSolid(World.areas.cinderfall, 9, 10, Game), "ember crystals are solid");
+ok(World.isSolid(World.areas.frostmere, 5, 5, Game), "frost rock is solid");
+// ash, snow and ice are walkable terrain with modifiers
+const ashT = World.terrainAt(World.areas.cinderfall, 320, 96);
+ok(ashT.slow < 1 && !ashT.slide, "ash flats carry a slow modifier");
+const snowT = World.terrainAt(World.areas.frostmere, 96, 96);
+ok(snowT.slow < 1, "deep snow slows movement");
+const iceT = World.terrainAt(World.areas.frostmere, World.px(13), World.px(19));
+ok(iceT.slide === true, "ice sheets are flagged slippery");
+// ash actually slows: same key held, less distance than on the basalt trail
+Game.enterArea("cinderfall", "fromOverworld");
+const findTile = (area, ch) => {
+  for (let y = 3; y < area.h - 3; y++)
+    for (let x = 3; x < area.w - 3; x++)
+      if (area.map[y][x] === ch && !World.isSolid(area, x, y + 1, Game) && !World.isSolid(area, x + 1, y)) return { x, y };
+  return null;
+};
+const ashT2 = findTile(Game.area, "_"), trailT = findTile(Game.area, "-");
+ok(!!ashT2 && !!trailT, "both ash flats and basalt trail exist");
+Game.player.x = World.px(ashT2.x); Game.player.y = World.px(ashT2.y);
+Game.player.dir = "right";
+let sx0 = Game.player.x;
+press("KeyD"); frames(12); release("KeyD");
+const ashDist = Game.player.x - sx0;
+Game.player.x = World.px(trailT.x); Game.player.y = World.px(trailT.y);
+sx0 = Game.player.x;
+press("KeyD"); frames(12); release("KeyD");
+const pathDist = Game.player.x - sx0;
+ok(pathDist > ashDist * 1.25, "the basalt trail beats the ash (" + Math.round(ashDist) + " vs " + Math.round(pathDist) + "px)");
+// ice slide: after releasing the key the hero keeps drifting
+Game.enterArea("frostmere", "fromOverworld");
+Game.enemies = []; // isolate terrain physics from wandering vermin
+Game.player.x = World.px(13); Game.player.y = World.px(19); // west edge of the frozen lake
+Game.player.ivx = 0; Game.player.ivy = 0;
+press("KeyD"); frames(10); release("KeyD");
+const glideX = Game.player.x;
+frames(12);
+ok(Game.player.x > glideX + 6, "releasing the key on ice still carries you forward");
+// and the drift dies the moment you leave the ice
+Game.player.x = World.px(13); Game.player.y = World.px(19);
+Game.player.ivx = 0; Game.player.ivy = 0;
+press("KeyD"); frames(10); release("KeyD");
+Game.player.x = World.px(16); Game.player.y = World.px(31); // snow, off the ice
+press("KeyS"); frames(2); release("KeyS");
+ok(Math.abs(Game.player.ivx || 0) < 1 && Math.abs(Game.player.ivy || 0) < 1, "momentum clears once you leave the ice");
+
+section("new levels: portals, enemies and caches");
+Game.startNew();
+ok(World.areas.overworld.exits.K && World.areas.overworld.exits.K.to === "cinderfall", "west portal leads to cinderfall");
+ok(World.areas.overworld.exits.R && World.areas.overworld.exits.R.to === "frostmere", "north portal leads to frostmere");
+ok(!World.isSolid(Game.area, 2, 29, Game), "the cinder portal tile is walkable");
+ok(!World.isSolid(Game.area, 32, 4, Game), "the frost portal tile is walkable");
+ok(bfsConnected(Game.area, Game, 14, 30, 2, 29), "overworld: the west portal is reachable on foot");
+ok(bfsConnected(Game.area, Game, 14, 30, 32, 4), "overworld: the frost portal is reachable on foot");
+Game.player.x = World.px(2); Game.player.y = World.px(29);
+frames(130);
+ok(Game.areaId === "cinderfall", "stepping on the west portal enters cinderfall");
+ok(Game.player.x === World.px(19) && Game.player.y === World.px(4), "spawned at the pass mouth");
+ok(Game.enemies.filter((e) => e.type === "cinderling").length === 4, "four cinderlings roam the pass");
+ok(Game.enemies.filter((e) => e.type === "hound").length === 2, "two cinder hounds patrol");
+ok(Game.enemies.filter((e) => e.type === "flamecaller").length === 2, "two flamecallers lurk");
+ok(Game.area.chests.length === 3, "the pass holds three caches");
+ok(!!Game.area.lavaTiles.length && !!Game.area.crystalTiles.length, "lava and crystals registered for the glow pass");
+// the Ash Wand cache
+Game.player.x = World.px(8); Game.player.y = World.px(27);
+const ashChest = Game.area.chests.find((c) => c.tx === 8 && c.ty === 26);
+Game.openChest(ashChest);
+frames(80);
+ok(Game.player.bag.some((b) => b.name === "Ash Wand"), "the pass cache holds the Ash Wand");
+// back home through the pass gate
+Game.player.x = World.px(19); Game.player.y = World.px(2);
+frames(130);
+ok(Game.areaId === "overworld", "the pass gate returns to the valley");
+// north portal -> frostmere
+Game.player.x = World.px(32); Game.player.y = World.px(4);
+frames(130);
+ok(Game.areaId === "frostmere", "stepping on the frost portal enters frostmere");
+ok(Game.enemies.filter((e) => e.type === "frostling").length === 4, "four frostlings wander the hollow");
+ok(Game.enemies.filter((e) => e.type === "rimehound").length === 2, "two rime hounds hunt");
+ok(Game.enemies.filter((e) => e.type === "iceweaver").length === 2, "two iceweavers drift");
+ok(Game.enemies.filter((e) => e.type === "rimemaul").length === 1, "the Rimemaul guards the deep");
+ok(Game.area.chests.length === 3, "the hollow holds three caches");
+ok(CFG.ENEMIES.hound.ai === "lunge" && CFG.ENEMIES.flamecaller.ai === "ranged" && CFG.ENEMIES.frostling.ai === "hop", "new enemies declare AI tags");
+ok(CFG.ENEMIES.rimemaul.ai === "brute", "the Rimemaul uses brute melee");
+
+section("goal charters: three tiers per level");
+Game.startNew();
+ok(Content.CHARTERS.length === 4, "four level charters registered");
+ok(Content.CHARTERS.every((ch) => ch.tiers.length === 3), "every charter has three tiers (I/II/III)");
+ok(Game.charterCount().total === 12, "twelve goals total across the valley");
+const ck = new Enemy("slime", Game.player.x + 40, Game.player.y);
+Game.enemies.push(ck);
+ck.takeHit(9999, Game, ck.x, ck.y);
+ok(Game.charter.kills.overworld === 1, "kills are counted per area");
+ok(Game.charter.types.slime === 1, "kills are counted per enemy type");
+const coinsC = Game.player.coins;
+Game.enemies = [];
+for (let i = 0; i < 7; i++) {
+  const e2 = new Enemy("slime", Game.player.x + 40 + i, Game.player.y);
+  Game.enemies.push(e2);
+  e2.takeHit(9999, Game, e2.x, e2.y);
+}
+ok(Game.isCharterDone("overworld", 0), "charter tier I claims itself when the hunt is done");
+ok(Game.player.coins >= coinsC + 30, "tier I paid its 30-coin reward");
+const doneOnce = Game.charter.done.length;
+Game.checkCharters();
+ok(Game.charter.done.length === doneOnce, "a claimed goal never pays twice");
+Game.charter.harvest = 3;
+Game.checkCharters();
+ok(Game.isCharterDone("overworld", 1), "harvest tier II completes");
+Game.addToBag({ kind: "armor", armorId: "moormail" });
+Game.checkCharters();
+ok(Game.isCharterDone("moor", 1), "gear goals complete on ownership, not just equipping");
+ok(Game.player.duskShards >= 2, "the gear tier paid its Dusk Shards");
+Game.charter.chests.moor = 3;
+Game.checkCharters();
+ok(Game.isCharterDone("moor", 2), "chest goals count the caches");
+ok(Game.player.bag.some((b) => b.name === "Moorwood Bow"), "the moor capstone grants the Moorwood Bow");
+Game.charter.types.rimemaul = 1;
+Game.checkCharters();
+ok(Game.isCharterDone("frostmere", 2), "the frost capstone tracks the Rimemaul kill");
+ok(Game.player.bag.some((b) => b.name === "Warden Plate"), "the frost capstone grants the Warden Plate");
+Game.flags.beaconLit = true;
+Game.checkCharters();
+ok(Game.isCharterDone("overworld", 2), "the beacon goal completes when the story ends");
+Game.save();
+Game.continueGame();
+ok(Game.charter.kills.overworld >= 8, "charter counters persist through save/load");
+ok(Game.isCharterDone("moor", 2) && Game.isCharterDone("frostmere", 2), "claimed goals persist through save/load");
+ok(Game.flags.beaconLit === true, "the beacon flag persists");
+press("KeyG"); frames(1); release("KeyG");
+ok(Game.state === "goals", "G opens the goal charters");
+press("ArrowDown"); frames(1); release("ArrowDown");
+ok(Game.goals.sel === 1, "arrows move between charters");
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "play", "Esc closes the charters");
+Game.state = "goals"; Game.goals = { sel: 0 };
+UI.goalsMenu(fakeCtx(), Game);
+ok(true, "the goals panel renders");
+Game.state = "play"; Game.goals = null;
+
+section("menus: hover must never fire, clicks must");
+Game.startNew();
+Game.state = "pause";
+Input.mouse.x = 480; Input.mouse.y = 232; // centre of the Resume button
+UI.pause(fakeCtx(), Game);
+ok(Game.state === "pause", "hovering Resume does not unpause");
+Input.mouse.clicked = true;
+UI.pause(fakeCtx(), Game);
+Input.mouse.clicked = false;
+ok(Game.state === "play", "clicking Resume unpauses");
+// title screen: hovering New Game must not start one
+Game.state = "title";
+Input.mouse.x = 480; Input.mouse.y = 282;
+UI.title(fakeCtx(), Game, 0);
+ok(Game.state === "title", "hovering New Game does not start the game");
+Game.state = "play";
+
+section("market: scrolling catalogue, click to buy, hover only highlights");
+Game.startNew();
+Game.player.coins = 500;
+Game.openShop();
+const nItems = Game.SHOP_ITEMS.length;
+ok(nItems >= 13, "the catalogue has grown past one screen (" + nItems + " items)");
+UI.shop(fakeCtx(), Game);
+const visRows = Game.shop.rows.length;
+ok(visRows > 0 && visRows < nItems, "only a screenful of rows is laid out (" + visRows + " of " + nItems + ")");
+// every laid-out row stays inside the frame
+const frameBottom = (CFG.VIEW_H + 540) / 2;
+ok(Game.shop.rows.every((r) => r.y + r.h <= frameBottom), "no row spills past the panel");
+// hover selects but never buys
+const potions0 = Game.player.potions, coins0 = Game.player.coins;
+Input.mouse.x = 480; Input.mouse.y = Game.shop.rows[0].y + 10;
+frames(1);
+ok(Game.shop.sel === 0 && Game.player.potions === potions0 && Game.player.coins === coins0, "hovering a row selects it without buying");
+// clicking buys exactly that row once
+Input.mouse.clicked = true;
+frames(1);
+ok(Game.player.potions === potions0 + 1 && Game.player.coins === coins0 - CFG.SHOP.POTION_COST, "a click buys the hovered row once");
+// clicking empty space buys nothing
+const coins1 = Game.player.coins;
+Input.mouse.x = 12; Input.mouse.y = 12;
+Input.mouse.clicked = true;
+frames(1);
+ok(Game.player.coins === coins1, "clicking outside the rows buys nothing");
+// wheel scrolls
+const wheelSel = Game.shop.sel;
+Input.mouse.wheel = 2;
+frames(1);
+ok(Game.shop.sel === Math.min(nItems - 1, wheelSel + 2), "the mouse wheel scrolls the selection");
+// keyboard walks to the last item and the window follows
+Game.shop.sel = 0;
+UI.shop(fakeCtx(), Game);
+for (let i = 0; i < nItems - 1; i++) { press("ArrowDown"); frames(1); release("ArrowDown"); }
+UI.shop(fakeCtx(), Game);
+ok(Game.shop.top > 0, "the list scrolls down as the selection deepens");
+ok(Game.shop.top + Game.shop.rows.length >= nItems, "the last item is reachable on screen");
+ok(Game.shop.rows.every((r) => r.y + r.h <= frameBottom), "scrolled rows still stay inside the panel");
+// and back up again
+for (let i = 0; i < nItems - 1; i++) { press("ArrowUp"); frames(1); release("ArrowUp"); }
+UI.shop(fakeCtx(), Game);
+ok(Game.shop.top === 0, "scrolling back to the top works");
+Input.mouse.x = -50; Input.mouse.y = -50;
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "play" && !Game.shop, "Esc still closes the market");
+
+section("chapter two: the lattice missions");
+Game.startNew();
+Game.flags.bossDead = true;
+Game.player.hasShard = true;
+Game.quest.stage = 4;
+Game.enterArea("overworld", "start");
+Game.player.x = World.px(12); Game.player.y = World.px(31);
+let sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("Return the shard"), "the shrine offers the shard return");
+sit3.act();
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
+ok(Game.state === "play" && Game.quest.stage === 5, "no ending screen — Chapter Two begins");
+ok(World.areas.cinderfall.beacons.length === 1, "the cinder brazier exists");
+ok(World.areas.frostmere.beacons.length === 1, "the frost brazier exists");
+ok(World.isSolid(World.areas.cinderfall, 26, 30, Game), "braziers block movement");
+// ---- mission 1: the cinder beacon ----
+Game.enterArea("cinderfall", "fromOverworld");
+Game.player.x = World.px(27); Game.player.y = World.px(30); // beside the brazier
+sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("Relight"), "the cinder brazier offers a relight");
+const coinsB = Game.player.coins;
+sit3.act();
+ok(Game.flags.beacons.cinderfall === true, "the cinder beacon is lit");
+ok(Game.player.coins === coinsB + 60, "lighting it pays 60 coins");
+ok(Game.quest.stage === 6, "mission advances to the frost beacon");
+ok(!Game.nearestInteractable() || !Game.nearestInteractable().label.includes("Relight"), "a lit brazier drops its prompt");
+// ---- mission 2: the frost beacon, sealed by the Rimemaul ----
+Game.enterArea("frostmere", "fromOverworld");
+Game.player.x = World.px(33); Game.player.y = World.px(29);
+sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("Frozen"), "the frost brazier is sealed while the Rimemaul lives");
+sit3.act();
+ok(Game.state === "dialog", "the sealed brazier explains itself");
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
+ok(Game.flags.beacons.frostmere !== true, "the sealed brazier stays unlit");
+const rim = Game.enemies.find((e) => e.type === "rimemaul");
+ok(!!rim, "the Rimemaul guards the hollow");
+rim.takeHit(99999, Game, rim.x, rim.y);
+ok(Game.charter.types.rimemaul >= 1, "the Rimemaul is slain");
+Game.player.x = World.px(33); Game.player.y = World.px(29);
+sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("Relight"), "the seal breaks when the Rimemaul falls");
+sit3.act();
+ok(Game.flags.beacons.frostmere === true && Game.quest.stage === 7, "frost beacon lit — third mission");
+// ---- mission 3: the last watch ----
+Game.enterArea("overworld", "start");
+Game.player.x = World.px(12); Game.player.y = World.px(31);
+sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("last watch"), "the crossroads offers the last watch");
+sit3.act();
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
+ok(Game.quest.stage === 8 && Game.state === "play", "the finale keeps the game going");
+ok(Game.quest.bounty && Game.quest.bounty.need > 0, "a bounty is handed out");
+ok(Game.quest.bounty.type === "kill" && Game.quest.bounty.need === 12, "first bounty: the 12-vermin patrol");
+// ---- the endless bounty loop ----
+const bq = Game.quest.bounty;
+Game.enemies = [];
+for (let i = 0; i < bq.need; i++) {
+  const e = new Enemy("slime", Game.player.x + 40 + i * 2, Game.player.y);
+  Game.enemies.push(e);
+  e.takeHit(9999, Game, e.x, e.y);
+}
+ok(bq.have >= bq.need, "kills feed the bounty counter");
+const coinsC2 = Game.player.coins;
+Game.player.x = World.px(12); Game.player.y = World.px(31);
+sit3 = Game.nearestInteractable();
+ok(sit3 && sit3.label.includes("Claim bounty"), "the shrine offers the claim once complete");
+sit3.act();
+ok(Game.player.coins === coinsC2 + 90, "the bounty pays 90 coins");
+ok(Game.quest.bounty.key === "cinder" && Game.quest.bounty.need === 6, "the next bounty follows");
+// ---- persistence ----
+Game.save();
+Game.continueGame();
+ok(Game.flags.beacons.cinderfall === true && Game.flags.beacons.frostmere === true, "lit beacons persist");
+ok(Game.quest.stage === 8 && Game.quest.bounty && Game.quest.bounty.key === "cinder", "bounty state persists");
 
 // ---------- summary ----------
 console.log(`\n${passed} passed, ${failed} failed`);

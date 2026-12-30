@@ -5,3 +5,6 @@ tools/smoke-report.json
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# test artifacts (playtest log)
+tools/play-log.json

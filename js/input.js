@@ -4,7 +4,7 @@
 const Input = {
   keys: {},            // currently held
   _justPressed: new Set(),
-  mouse: { x: 0, y: 0, down: false, clicked: false },
+  mouse: { x: 0, y: 0, down: false, clicked: false, wheel: 0 },
   _canvas: null,
   _scale: 1,
 
@@ -31,6 +31,10 @@ const Input = {
       AudioSys.unlock();
     });
     window.addEventListener("mouseup", () => { this.mouse.down = false; });
+    canvas.addEventListener("wheel", (e) => {
+      this.mouse.wheel += Math.sign(e.deltaY);
+      e.preventDefault();
+    }, { passive: false });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   },
 
@@ -72,5 +76,6 @@ const Input = {
   endFrame() {
     this._justPressed.clear();
     this.mouse.clicked = false;
+    this.mouse.wheel = 0;
   },
 };

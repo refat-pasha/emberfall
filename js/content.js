@@ -93,9 +93,57 @@ const Content = {
       unlocks: "Season One finale + World Gate freeplay",
     },
     {
+      id: 6,
+      name: "Roads Beyond: Duskmoor Marsh",
+      chapter: "RB",
+      direction: "South",
+      levelRange: [8, null],
+      shrineTier: 5,
+      status: "live",
+      door: "The south trail — woke when the beacon relit",
+      hazard: "Bog water pools and marsh mist; richer, meaner vermin",
+      crop: "Marsh reeds (future)",
+      material: "Dusk Shards in abundance",
+      npc: "—",
+      boss: "The Moor Brute (elite)",
+      unlocks: "Gear drops: bows, wands, armor",
+    },
+    {
+      id: 7,
+      name: "Cinderfall Pass",
+      chapter: "Ch.7",
+      direction: "West road",
+      levelRange: [10, 14],
+      shrineTier: 4,
+      status: "live",
+      door: "West road out of the village — the cinder gate",
+      hazard: "Ash bogs drag your boots; lava pools are death; ember crystals glow at night",
+      crop: "—",
+      material: "Ember crystals (future)",
+      npc: "—",
+      boss: "— (flamecaller packs & cinder hounds)",
+      unlocks: "Ash Wand cache, Embercore Wand charter reward",
+    },
+    {
+      id: 8,
+      name: "Frostmere Hollow",
+      chapter: "Ch.8",
+      direction: "North — the frozen gate in the deepwood",
+      levelRange: [12, 16],
+      shrineTier: 4,
+      status: "live",
+      door: "Frozen gate north of the forest trail",
+      hazard: "Ice sheets carry your momentum; deep snow slows; frozen ponds block",
+      crop: "—",
+      material: "Rime shards (future)",
+      npc: "—",
+      boss: "The Rimemaul (elite brute)",
+      unlocks: "Warden Plate charter reward, coin vaults",
+    },
+    {
       // TEMPLATE — copy this record to ship a new chapter. Nothing in
       // Levels 1-5 needs to change; the door picks where it opens.
-      id: 6,
+      id: 99,
       name: "Level N: <Biome Name>",
       chapter: "Ch.6",
       direction: "South / World Gate / Vault II+",
@@ -127,6 +175,27 @@ const Content = {
 
 
   // ------------------------------------------------------------------
+  // WEAPON TYPES — the hero's arsenal. Swords swing, bows shoot arrows,
+  // wands hurl bolts. Each has a tier ladder found as drops/chests.
+  // ------------------------------------------------------------------
+  WEAPON_TYPES: {
+    sword: { name: "Swords", cadence: 0.30, tiers: CFG.SWORDS.map((s) => ({ name: s.name, dmg: s.dmg })) },
+    bow:   { name: "Bows", cadence: 0.45, projSpeed: 430,
+             tiers: [{ name: "Short Bow", dmg: 7 }, { name: "Yew Bow", dmg: 12 }, { name: "Moorwood Bow", dmg: 18 }] },
+    wand:  { name: "Wands", cadence: 0.62, projSpeed: 250,
+             tiers: [{ name: "Gnarled Stick", dmg: 11 }, { name: "Ash Wand", dmg: 18 }, { name: "Embercore Wand", dmg: 26 }] },
+  },
+
+  // ------------------------------------------------------------------
+  // ARMOR — flat damage reduction, worn in the gear slot
+  // ------------------------------------------------------------------
+  ARMORS: [
+    { id: "leather",   name: "Leather Vest",  dr: 0.10 },
+    { id: "moormail",  name: "Moor Iron Mail", dr: 0.18 },
+    { id: "wardenplate", name: "Warden Plate", dr: 0.25 },
+  ],
+
+  // ------------------------------------------------------------------
   // SHRINE (BEACON) TIERS — light radius, growth & loot scale with tier
   // ------------------------------------------------------------------
   SHRINE_TIERS: [
@@ -150,15 +219,97 @@ const Content = {
   // ------------------------------------------------------------------
   // ENEMIES — chapter-tagged. New chapters append enemy records here.
   // ------------------------------------------------------------------
+  // BOUNTIES — the endless mission loop that opens after Chapter Two.
+  // The Crossroads beacon hands out one bounty at a time; claim it and
+  // the next one follows. Progress rides the same counters as charters.
+  // ------------------------------------------------------------------
+  BOUNTIES: [
+    { key: "patrol",  type: "kill",    area: null,        need: 12, coins: 90,  dusk: 2, label: "slay 12 Dusk vermin anywhere" },
+    { key: "cinder",  type: "kill",    area: "cinderfall", need: 6, coins: 70,  dusk: 1, label: "slay 6 vermin in Cinderfall Pass" },
+    { key: "moor",    type: "kill",    area: "moor",      need: 6, coins: 70,  dusk: 1, label: "slay 6 vermin in Duskmoor Marsh" },
+    { key: "frost",   type: "kill",    area: "frostmere", need: 6, coins: 70,  dusk: 1, label: "slay 6 vermin in Frostmere Hollow" },
+    { key: "harvest", type: "harvest", area: null,        need: 4, coins: 60,  dusk: 1, label: "harvest 4 crops" },
+    { key: "cache",   type: "chest",   area: null,        need: 2, coins: 80,  dusk: 1, label: "open 2 caches" },
+    { key: "purse",   type: "coin",    area: null,        need: 80, coins: 100, dusk: 1, label: "gather 80 coins" },
+  ],
+
+  // ------------------------------------------------------------------
+  // GOAL CHARTERS — every level carries a three-tier goal ladder.
+  // Tier I: the area's basic hunt · Tier II: master its signature loop ·
+  // Tier III: the capstone (elite, vault, or signature gear).
+  // Progress lives in Game.charter and auto-claims its reward.
+  // ------------------------------------------------------------------
+  CHARTERS: [
+    {
+      area: "overworld", name: "Eldergrove Charter", color: "#9fe86a",
+      tiers: [
+        { title: "Cull the Dusk", desc: "Slay 7 vermin in the valley", type: "kill", need: 7, reward: { coins: 30 } },
+        { title: "First Harvest", desc: "Harvest 3 crops", type: "harvest", need: 3, reward: { coins: 40, essence: 2 } },
+        { title: "Light the Beacon", desc: "Relight the beacon and finish the tale", type: "flag", key: "beaconLit", need: 1, reward: { coins: 100, duskShards: 3 } },
+      ],
+    },
+    {
+      area: "moor", name: "Duskmoor Charter", color: "#9fd8c8",
+      tiers: [
+        { title: "Thin the Marsh", desc: "Slay 6 moor vermin", type: "kill", need: 6, reward: { coins: 40 } },
+        { title: "Dressed for Muck", desc: "Own the Moor Iron Mail", type: "gear", item: { kind: "armor", armorId: "moormail" }, need: 1, reward: { coins: 60, duskShards: 2 } },
+        { title: "Warden of the Moor", desc: "Open the moor's three caches", type: "chest", need: 3, reward: { item: { kind: "weapon", weaponType: "bow", tier: 2 } } },
+      ],
+    },
+    {
+      area: "cinderfall", name: "Cinderfall Charter", color: "#ff9b5a",
+      tiers: [
+        { title: "Ash and Ember", desc: "Slay 6 cinder vermin", type: "kill", need: 6, reward: { coins: 50 } },
+        { title: "Smelted Purse", desc: "Gather 40 coins in the pass", type: "coin", need: 40, reward: { coins: 60, duskShards: 2 } },
+        { title: "Embercore", desc: "Open 2 caches in the pass", type: "chest", need: 2, reward: { item: { kind: "weapon", weaponType: "wand", tier: 2 } } },
+      ],
+    },
+    {
+      area: "frostmere", name: "Frostmere Charter", color: "#9fd8f0",
+      tiers: [
+        { title: "Break the Ice", desc: "Slay 6 rime vermin", type: "kill", need: 6, reward: { coins: 50 } },
+        { title: "Cold Comfort", desc: "Open 2 caches in the hollow", type: "chest", need: 2, reward: { coins: 60, duskShards: 2 } },
+        { title: "The Silent Cold", desc: "Slay the Rimemaul", type: "slay", enemy: "rimemaul", need: 1, reward: { item: { kind: "armor", armorId: "wardenplate" } } },
+      ],
+    },
+  ],
+
+  // ------------------------------------------------------------------
   ENEMIES: {
-    slime:    { chapter: 1, hp: 22,  dmg: 6,  speed: 70,   xp: 8,   coins: [1, 2], aggro: 230, r: 13, duskChance: 0.20 },
-    crawler:  { chapter: 1, hp: 26,  dmg: 7,  speed: 76,   xp: 10,  coins: [1, 3], aggro: 240, r: 13, duskChance: 0.28 },
-    alpha:    { chapter: 1, hp: 90,  dmg: 12, speed: 58,   xp: 30,  coins: [4, 7], aggro: 250, r: 21, duskChance: 1, duskCount: 3 },
-    skeleton: { chapter: 1, hp: 44,  dmg: 10, speed: 92,   xp: 16,  coins: [2, 4], aggro: 260, r: 14, duskChance: 0.22 },
+    slime:    { chapter: 1, hp: 22,  dmg: 6,  speed: 70,   xp: 8,   coins: [1, 2], aggro: 230, r: 13, duskChance: 0.20, ai: "hop" },
+    crawler:  { chapter: 1, hp: 26,  dmg: 7,  speed: 76,   xp: 10,  coins: [1, 3], aggro: 240, r: 13, duskChance: 0.28, ai: "hop" },
+    alpha:    { chapter: 1, hp: 90,  dmg: 12, speed: 58,   xp: 30,  coins: [4, 7], aggro: 250, r: 21, duskChance: 1, duskCount: 3, ai: "hop" },
+    skeleton: { chapter: 1, hp: 44,  dmg: 10, speed: 92,   xp: 16,  coins: [2, 4], aggro: 260, r: 14, duskChance: 0.22, ai: "lunge" },
     wisp:     { chapter: 1, hp: 26,  dmg: 9,  speed: 78,   xp: 14,  coins: [3, 5], aggro: 300, r: 11, duskChance: 0.25,
-                boltSpeed: 195, fireCD: 2.1, keepDist: 175 },
+                boltSpeed: 195, fireCD: 2.1, keepDist: 175, ai: "ranged" },
     golem:    { chapter: 5, hp: 340, dmg: 16, speed: 52,   xp: 150, coins: [0, 0], aggro: 9999, r: 26, duskChance: 1, duskCount: 4,
-                slamR: 98, slamDmg: 16, rockDmg: 12 },
+                slamR: 98, slamDmg: 16, rockDmg: 12, ai: "boss" },
+    // Roads Beyond: Duskmoor Marsh — richer loot, drops gear
+    bogling:  { chapter: 6, hp: 34,  dmg: 9,  speed: 84,  xp: 16,  coins: [3, 6],  aggro: 250, r: 13, duskChance: 0.3,
+                ai: "hop", gearDrop: { chance: 0.07, pool: ["armor:leather", "bow:0", "wand:0"] } },
+    stalker:  { chapter: 6, hp: 30,  dmg: 11, speed: 66,  xp: 22,  coins: [4, 7],  aggro: 320, r: 13, duskChance: 0.3,
+                ai: "ranged", boltSpeed: 170, fireCD: 1.9, keepDist: 170,
+                gearDrop: { chance: 0.12, pool: ["bow:1", "bow:0", "wand:0", "armor:leather"] } },
+    brute:    { chapter: 6, hp: 95,  dmg: 15, speed: 74,  xp: 40,  coins: [7, 12], aggro: 280, r: 19, duskChance: 0.5, duskCount: 2,
+                ai: "brute", gearDrop: { chance: 0.16, pool: ["armor:moormail", "wand:1", "bow:1", "armor:leather"] } },
+    // Cinderfall Pass — ash & ember vermin (Ch.7)
+    cinderling:  { chapter: 7, hp: 40, dmg: 10, speed: 82, xp: 20, coins: [4, 7], aggro: 250, r: 13, duskChance: 0.3, ai: "hop",
+                   gearDrop: { chance: 0.08, pool: ["wand:1", "armor:leather"] } },
+    hound:       { chapter: 7, hp: 34, dmg: 12, speed: 112, xp: 24, coins: [5, 8], aggro: 300, r: 14, duskChance: 0.3, ai: "lunge",
+                   gearDrop: { chance: 0.10, pool: ["bow:1", "bow:0"] } },
+    flamecaller: { chapter: 7, hp: 44, dmg: 11, speed: 70, xp: 26, coins: [6, 9], aggro: 320, r: 12, duskChance: 0.35, ai: "ranged",
+                   boltSpeed: 210, fireCD: 1.8, keepDist: 185,
+                   gearDrop: { chance: 0.12, pool: ["wand:1", "armor:moormail"] } },
+    // Frostmere Hollow — rime vermin (Ch.8)
+    frostling:  { chapter: 8, hp: 46, dmg: 11, speed: 76, xp: 24, coins: [5, 8], aggro: 250, r: 13, duskChance: 0.32, ai: "hop",
+                  gearDrop: { chance: 0.08, pool: ["bow:0", "armor:leather"] } },
+    rimehound:  { chapter: 8, hp: 52, dmg: 13, speed: 106, xp: 30, coins: [6, 9], aggro: 310, r: 14, duskChance: 0.32, ai: "lunge",
+                  gearDrop: { chance: 0.10, pool: ["bow:1", "wand:0"] } },
+    iceweaver:  { chapter: 8, hp: 40, dmg: 10, speed: 72, xp: 28, coins: [7, 10], aggro: 330, r: 12, duskChance: 0.35, ai: "ranged",
+                  boltSpeed: 190, fireCD: 2.0, keepDist: 195,
+                  gearDrop: { chance: 0.12, pool: ["wand:1", "armor:moormail"] } },
+    rimemaul:   { chapter: 8, hp: 150, dmg: 15, speed: 66, xp: 70, coins: [12, 18], aggro: 300, r: 20, duskChance: 0.8, duskCount: 2, ai: "brute",
+                  gearDrop: { chance: 0.4, pool: ["armor:moormail", "bow:1", "wand:1"] } },
   },
 
   // ------------------------------------------------------------------
@@ -186,6 +337,8 @@ const Content = {
   CFG.SHOP.SEED_COST.dewleaf = 5;
   // gear: runesteel joins the ladder (dawnforged waits for its chapter)
   if (!CFG.SWORDS[3]) CFG.SWORDS.push({ name: "Runesteel Edge", dmg: 25, blade: "#b8c4ff", hilt: "#3a3f6a", glow: "rgba(150,170,255,0.5)" });
+  CFG.WEAPON_TYPES = Content.WEAPON_TYPES;
+  CFG.ARMORS = Content.ARMORS;
   CFG.TEMPER = Content.TEMPER;
   CFG.ATTUNE = Content.ATTUNE;
   CFG.SHRINE_TIERS = Content.SHRINE_TIERS;

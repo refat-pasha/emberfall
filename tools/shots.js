@@ -134,6 +134,139 @@ const fs = require("fs");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   await page.screenshot({ path: "shots/09-pause.png" });
+  await page.keyboard.press("Escape"); // resume
+  await page.waitForTimeout(300);
+
+  // ---- Roads Beyond: Duskmoor Marsh — the second level ----
+  await page.evaluate(() => { Game.player.hp = Game.player.maxHp; }); // the pause shot left them wounded
+  await page.evaluate(() => { Game.queueSwitch(() => Game.enterArea("moor", "fromOverworld")); });
+  await page.waitForTimeout(1000); // fade in + "ROADS BEYOND" banner
+  await page.screenshot({ path: "shots/16-moor-banner.png" });
+  // the marsh: bog pools, reeds, boglings & a brute (framed away from contact)
+  await page.evaluate(() => {
+    Game.player.x = World.px(24); Game.player.y = World.px(20);
+    Game.camera.x = Game.clampCam(Game.player.x - CFG.VIEW_W / 2, Game.area.w * CFG.TILE - CFG.VIEW_W);
+    Game.camera.y = Game.clampCam(Game.player.y - CFG.VIEW_H / 2, Game.area.h * CFG.TILE - CFG.VIEW_H);
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "shots/17-moor-boglings.png" });
+  // bow combat — arrow mid-flight at a bogling
+  await page.evaluate(() => {
+    Game.addToBag({ kind: "weapon", weaponType: "bow", tier: 1 });
+    Game.equipItem(Game.player.bag.length - 1);
+    Game.player.x = World.px(21); Game.player.y = World.px(4); Game.player.dir = "right";
+    const bog = Game.enemies.find((e) => e.type === "bogling" && !e.dead);
+    bog.x = Game.player.x + 90; bog.y = Game.player.y;
+  });
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(160); // arrow in flight
+  await page.screenshot({ path: "shots/18-moor-bow.png" });
+  await page.waitForTimeout(400);
+  // the Yew Bow camp chest
+  await page.evaluate(() => {
+    Game.player.x = World.px(23); Game.player.y = World.px(13);
+    const chest = Game.area.chests.find((c) => c.tx === 24 && c.ty === 12);
+    if (chest && !chest.open) Game.openChest(chest);
+  });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: "shots/19-moor-chest.png" });
+  // the backpack — gear menu
+  await page.evaluate(() => {
+    Game.addToBag({ kind: "armor", armorId: "leather" });
+    Game.addToBag({ kind: "weapon", weaponType: "wand", tier: 0 });
+  });
+  await page.keyboard.press("KeyB");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "shots/20-bag.png" });
+  await page.keyboard.press("Escape");
+
+  // ---- Cinderfall Pass: ash, lava, ember crystals ----
+  await page.evaluate(() => {
+    Game.player.hp = Game.player.maxHp;
+    Game.queueSwitch(() => Game.enterArea("cinderfall", "fromOverworld"));
+  });
+  await page.waitForTimeout(1100);
+  await page.screenshot({ path: "shots/21-cinderfall-banner.png" });
+  await page.evaluate(() => {
+    Game.player.x = World.px(19); Game.player.y = World.px(12);
+    Game.camera.x = Game.clampCam(Game.player.x - CFG.VIEW_W / 2, Game.area.w * CFG.TILE - CFG.VIEW_W);
+    Game.camera.y = Game.clampCam(Game.player.y - CFG.VIEW_H / 2, Game.area.h * CFG.TILE - CFG.VIEW_H);
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "shots/22-cinderfall-ash.png" });
+  // night in the pass — lava and crystals glow
+  await page.evaluate(() => { Game.clock.t = 0.8; });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: "shots/23-cinderfall-night.png" });
+  await page.evaluate(() => { Game.clock.t = 0.1; Game._lastPhase = "day"; });
+  await page.waitForTimeout(300);
+
+  // ---- Frostmere Hollow: snow, ice lake, the Rimemaul ----
+  await page.evaluate(() => { Game.queueSwitch(() => Game.enterArea("frostmere", "fromOverworld")); });
+  await page.waitForTimeout(1100);
+  await page.screenshot({ path: "shots/24-frostmere-banner.png" });
+  await page.evaluate(() => {
+    Game.player.x = World.px(16); Game.player.y = World.px(19);
+    Game.camera.x = Game.clampCam(Game.player.x - CFG.VIEW_W / 2, Game.area.w * CFG.TILE - CFG.VIEW_W);
+    Game.camera.y = Game.clampCam(Game.player.y - CFG.VIEW_H / 2, Game.area.h * CFG.TILE - CFG.VIEW_H);
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "shots/25-frostmere-lake.png" });
+  // the Rimemaul guards the deep
+  await page.evaluate(() => {
+    const e = Game.enemies.find((en) => en.type === "rimemaul");
+    if (e) { Game.player.x = e.x - 96; Game.player.y = e.y; Game.player.dir = "right"; }
+  });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: "shots/26-rimemaul.png" });
+
+  // ---- Goal charters panel with real progress ----
+  await page.evaluate(() => {
+    Game.charter.kills.moor = 4;
+    Game.charter.chests.moor = 2;
+    Game.charter.kills.cinderfall = 2;
+    Game.charter.coins.cinderfall = 18;
+    Game.charter.kills.overworld = 9; // tier I done
+    Game.charter.done = ["overworld:0"];
+    Game.openGoals();
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "shots/27-goals-moor.png" });
+  await page.evaluate(() => { Game.goals.sel = 3; });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "shots/28-goals-frost.png" });
+  await page.keyboard.press("Escape");
+
+  // ---- Chapter Two: beacons & bounties ----
+  await page.evaluate(() => {
+    Game.flags.beacons = { cinderfall: true, frostmere: true };
+    Game.quest.stage = 8;
+    Game.charter.types.rimemaul = 1;
+    Game.assignBounty();
+    Game.quest.bounty.have = 9;
+    Game.queueSwitch(() => Game.enterArea("cinderfall", "fromOverworld"));
+  });
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => {
+    Game.player.x = World.px(24); Game.player.y = World.px(30);
+    Game.camera.x = Game.clampCam(Game.player.x - CFG.VIEW_W / 2, Game.area.w * CFG.TILE - CFG.VIEW_W);
+    Game.camera.y = Game.clampCam(Game.player.y - CFG.VIEW_H / 2, Game.area.h * CFG.TILE - CFG.VIEW_H);
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "shots/37-cinder-beacon.png" });
+  await page.evaluate(() => { Game.queueSwitch(() => Game.enterArea("frostmere", "fromOverworld")); });
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => {
+    Game.player.x = World.px(31); Game.player.y = World.px(30);
+    Game.camera.x = Game.clampCam(Game.player.x - CFG.VIEW_W / 2, Game.area.w * CFG.TILE - CFG.VIEW_W);
+    Game.camera.y = Game.clampCam(Game.player.y - CFG.VIEW_H / 2, Game.area.h * CFG.TILE - CFG.VIEW_H);
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "shots/38-frost-beacon.png" });
+  // bounty line in the quest tracker
+  await page.evaluate(() => { Game.quest.bounty.have = Game.quest.bounty.need; Game.quest.stage = 8; });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "shots/39-bounty-tracker.png" });
 
   await browser.close();
   console.log("done");

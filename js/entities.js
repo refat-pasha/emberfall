@@ -120,8 +120,10 @@ class DamageNumbers {
 
 // ---------------------------------------------------------------- pickups
 class Pickup {
-  constructor(type, x, y, val = 1) {
-    this.type = type; this.x = x; this.y = y; this.val = val;
+  constructor(type, x, y, val = 1, item = null) {
+    this.type = type; this.x = x; this.y = y;
+    // gear drops carry their item descriptor (bow/wand/armor) in val
+    this.val = item !== null && item !== undefined ? item : val;
     this.bobT = Math.random() * 6;
     this.age = 0;
     this.auto = false; // auto-collect: flies to the player on its own
@@ -169,6 +171,7 @@ class Pickup {
       case "coin":
         p.coins += this.val;
         game.stats.coinsEarned += this.val;
+        game.charterCoin(this.val);
         AudioSys.sfx.coin();
         game.dmgNums.add(this.x, this.y - 10, "+" + this.val, "#ffd94a");
         break;
@@ -181,6 +184,14 @@ class Pickup {
         AudioSys.sfx.potion();
         game.toast(`+${this.val} Potion${this.val > 1 ? "s" : ""} (Q to drink)`, "#9fe0ff");
         break;
+      case "gear": {
+        // bows/wands/armor ride in the val slot
+        const item = this.val;
+        if (!item) break;
+        game.addToBag(Object.assign({}, item));
+        AudioSys.sfx.key();
+        break;
+      }
       case "dusk":
         p.duskShards += this.val;
         AudioSys.sfx.clink();
@@ -210,9 +221,10 @@ class Pickup {
 
 // ---------------------------------------------------------------- projectiles
 class Projectile {
-  constructor(kind, x, y, vx, vy, dmg) {
+  constructor(kind, x, y, vx, vy, dmg, owner) {
     this.kind = kind; this.x = x; this.y = y; this.vx = vx; this.vy = vy;
     this.dmg = dmg; this.life = 3; this.spin = Math.random() * 7;
+    this.owner = owner || null;   // "player" = hero-fired, anything else hits the hero
     this.dead = false;
   }
   update(dt, game) {
@@ -221,17 +233,30 @@ class Projectile {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     // trail
-    if (this.kind === "bolt" && Math.random() < 0.6)
-      game.particles.spawn({ x: this.x, y: this.y, life: 0.25, size: 2, color: "rgba(120,190,255,0.7)", fade: true, shrink: true });
+    if ((this.kind === "bolt" || this.kind === "pbolt") && Math.random() < 0.6)
+      game.particles.spawn({ x: this.x, y: this.y, life: 0.25, size: 2, color: this.kind === "pbolt" ? "rgba(170,130,255,0.7)" : "rgba(120,190,255,0.7)", fade: true, shrink: true });
     // wall hit
     const area = game.area;
     const hit = World.rectBlocked(area, this.x - 3, this.y - 3, 6, 6, game);
     if (hit) {
       this.dead = true;
-      game.particles.sparks(this.x, this.y, this.kind === "bolt" ? "#9fe0ff" : "#8a8f98", 6, 80);
+      game.particles.sparks(this.x, this.y, this.kind === "bolt" ? "#9fe0ff" : this.kind === "pbolt" ? "#c0a0ff" : "#8a8f98", 6, 80);
       return;
     }
-    // player hit
+    // hero-fired: arrows & wand bolts strike enemies
+    if (this.owner === "player") {
+      for (const e of game.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - this.x, dy = (e.y - e.r) - this.y;
+        if (Math.hypot(dx, dy) < e.r + 5) {
+          this.dead = true;
+          e.takeHit(this.dmg, game, this.x, this.y + 10);
+          return;
+        }
+      }
+      return; // hero shots never harm the hero
+    }
+    // enemy shot: player hit
     const p = game.player;
     if (!p.dead && p.iframe <= 0 && p.rollT <= 0) {
       const dx = p.x - this.x, dy = p.y - 10 - this.y;
@@ -266,6 +291,10 @@ class Player {
     this.essence = 0;        // harvest essence
     this.heartBought = false; // heart tonic purchased
     this.boots = 0;           // Traveler's Boots from Bram (+5% speed each, max 4)
+    this.weaponType = "sword"; // sword | bow | wand
+    this.wtiers = { sword: 0, bow: 0, wand: 0 }; // tier per weapon type
+    this.armor = null;        // { id, name, dr }
+    this.bag = [];            // backpack of gear items
     this.seeds = { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
     this.hasKey = false;
     this.hasShard = false;
@@ -278,14 +307,19 @@ class Player {
     this.dead = false;
     this.swingHits = new Set();
     this.kbx = 0; this.kby = 0;
+    this.ivx = 0; this.ivy = 0; // ice momentum (frostmere)
   }
 
   get dmg() {
-    return CFG.SWORDS[this.swordTier].dmg
+    const wt = CFG.WEAPON_TYPES[this.weaponType] || CFG.WEAPON_TYPES.sword;
+    const tier = this.weaponType === "sword" ? this.swordTier : (this.wtiers[this.weaponType] || 0);
+    const base = wt.tiers[Math.min(tier, wt.tiers.length - 1)].dmg;
+    return base
       + this.whet * CFG.SHOP.WHET_BONUS
       + this.temper * CFG.TEMPER.dmgPerTemper
       + (this.level - 1) * CFG.LEVEL.autoDmg;
   }
+  get dr() { return this.armor ? this.armor.dr : 0; }
   get speedFactor() { return 1 + Math.min(0.2, this.boots * CFG.BOOTS.BONUS); }
   get speed() { return CFG.PLAYER.SPEED * this.speedFactor; }
   get cropValueMult() { return 1 + this.attune * CFG.ATTUNE.valueBonus; }
@@ -317,6 +351,7 @@ class Player {
 
   takeDamage(n, game, srcX) {
     if (this.iframe > 0 || this.rollT > 0 || this.dead) return;
+    if (this.armor) n = Math.max(1, Math.round(n * (1 - this.dr)));
     this.hp -= n;
     this.hurtT = 0.3;
     this.iframe = CFG.PLAYER.IFRAME;
@@ -340,6 +375,17 @@ class Player {
     this.attackCd = CFG.PLAYER.ATTACK_TIME + CFG.PLAYER.ATTACK_CD;
     this.swingHits.clear();
     AudioSys.sfx.sword();
+  }
+
+  // bow / wand: fire a hero-owned projectile
+  shoot(game) {
+    const wt = CFG.WEAPON_TYPES[this.weaponType];
+    this.attackCd = wt.cadence;
+    const ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[this.dir];
+    const kind = this.weaponType === "bow" ? "arrow" : "pbolt";
+    game.projectiles.push(new Projectile(kind, this.x, this.y - 12, Math.cos(ang) * wt.projSpeed, Math.sin(ang) * wt.projSpeed, this.dmg, "player"));
+    AudioSys.sfx.bolt();
+    game.particles.sparks(this.x, this.y - 12, this.weaponType === "bow" ? "#e8d8b0" : "#b8a0ff", 4, 60);
   }
 
   // Auto-face the nearest enemy when attacking — no more swinging at empty air.
@@ -398,13 +444,30 @@ class Player {
 
     // --- attack ---
     if ((Input.pressed("Space", "KeyJ") || (Input.mouse.clicked && game.mouseAim)) && this.attackCd <= 0) {
-      this.autoFaceEnemy(game);
-      this.attack();
+      // melee swings auto-face the nearest enemy; ranged shots fire along
+      // your facing (aim by moving) so a wandering foe can't hijack your aim
+      if (this.weaponType === "sword") { this.autoFaceEnemy(game); this.attack(); }
+      else this.shoot(game);
     }
     if (this.attackT > 0) this.attackT -= dt;
 
     // --- movement ---
+    // terrain: ash bogs slow you down; ice takes your momentum and keeps it
+    const terr = World.terrainAt(game.area, this.x, this.y);
     let vx = vec.x * this.speed, vy = vec.y * this.speed;
+    if (terr.slide) {
+      const accel = 1500;
+      this.ivx = (this.ivx || 0) + vec.x * accel * dt;
+      this.ivy = (this.ivy || 0) + vec.y * accel * dt;
+      const fr = Math.pow(0.14, dt); // light friction — you glide
+      this.ivx *= fr; this.ivy *= fr;
+      const sp = Math.hypot(this.ivx, this.ivy), cap = this.speed * 1.4;
+      if (sp > cap) { this.ivx *= cap / sp; this.ivy *= cap / sp; }
+      vx = this.ivx; vy = this.ivy;
+    } else {
+      this.ivx = 0; this.ivy = 0;
+      vx *= terr.slow; vy *= terr.slow;
+    }
     if (this.attackT > P.ATTACK_TIME * 0.55) { vx *= 0.25; vy *= 0.25; } // slight slow during swing
     // knockback decay
     this.kbx *= Math.pow(0.001, dt); this.kby *= Math.pow(0.001, dt);
@@ -514,13 +577,19 @@ class Enemy {
     this.dead = true;
     const c = CFG.ENEMIES[this.type];
     game.stats.kills++;
+    game.charterKill(this.type);
     if (this.type === "slime" || this.type === "crawler") {
       game.particles.goo(this.x, this.y, this.type === "crawler" ? "#6a4a8a" : "#54b04a");
       if (game.quest.stage === 1) game.quest.slimeKills++;
     } else if (this.type === "skeleton") {
       game.particles.burst(this.x, this.y - 10, "#e6e2d6", 12, 110);
-    } else if (this.type === "wisp") {
-      game.particles.burst(this.x, this.y - 16, "#9fe0ff", 14, 120);
+    } else if (this.type === "wisp" || this.type === "stalker" || this.type === "flamecaller" || this.type === "iceweaver") {
+      game.particles.burst(this.x, this.y - 16, this.type === "iceweaver" ? "#bfe8ff" : this.type === "flamecaller" ? "#ff9a3a" : "#9fe0ff", 14, 120);
+      if (this.type === "flamecaller") game.particles.burst(this.x, this.y - 10, "#ff5a1a", 8, 90);
+    } else if (this.type === "cinderling" || this.type === "hound") {
+      game.particles.burst(this.x, this.y - 10, this.type === "hound" ? "#a85a30" : "#ff7a2a", 12, 110);
+    } else if (this.type === "frostling" || this.type === "rimehound" || this.type === "rimemaul") {
+      game.particles.burst(this.x, this.y - 12, this.type === "rimemaul" ? "#dff0ff" : "#bfe0f4", 14, 110);
     }
     if (this.type === "golem") { game.onBossDeath(this); return; }
     AudioSys.sfx.die();
@@ -538,7 +607,17 @@ class Enemy {
       const n = c.duskCount || 1;
       for (let i = 0; i < n; i++) drop(new Pickup("dusk", this.x + (Math.random() - 0.5) * 16, this.y - 8));
     }
+    // gear: bows, wands and armor ride the drop table
+    if (c.gearDrop && Math.random() < c.gearDrop.chance) {
+      const pick = c.gearDrop.pool[Math.floor(Math.random() * c.gearDrop.pool.length)];
+      const [kind, arg] = pick.split(":");
+      const item = kind === "armor"
+        ? { kind: "armor", armorId: arg }
+        : { kind: "weapon", weaponType: kind, tier: Number(arg) };
+      drop(new Pickup("gear", this.x + (Math.random() - 0.5) * 12, this.y - 10, 1, item));
+    }
     if (this.type === "alpha") game.toast("The Alpha Crawler falls — the north road breathes easier.", "#b89aff");
+    if (this.type === "rimemaul") game.toast("The Rimemaul shatters — the hollow is quiet at last.", "#9fd8f0");
   }
 
   update(dt, game) {
@@ -551,11 +630,12 @@ class Enemy {
     const d = this.distTo(p);
     const alive = !p.dead;
 
-    switch (this.type) {
-      case "slime": case "crawler": case "alpha": this.updateSlime(dt, game, p, d, alive); break;
-      case "skeleton": this.updateSkeleton(dt, game, p, d, alive); break;
-      case "wisp": this.updateWisp(dt, game, p, d, alive); break;
-      case "golem": this.updateGolem(dt, game, p, d, alive); break;
+    switch (CFG.ENEMIES[this.type].ai || "hop") {
+      case "hop": this.updateSlime(dt, game, p, d, alive); break;
+      case "lunge": this.updateSkeleton(dt, game, p, d, alive); break;
+      case "brute": this.updateSkeleton(dt, game, p, d, alive); break;
+      case "ranged": this.updateWisp(dt, game, p, d, alive); break;
+      case "boss": this.updateGolem(dt, game, p, d, alive); break;
     }
 
     // contact damage
@@ -737,7 +817,7 @@ class Enemy {
   }
 
   draw(ctx, t) {
-    const fn = { slime: "slime", crawler: "crawler", alpha: "alpha", skeleton: "skeleton", wisp: "wisp", golem: "golem" }[this.type];
+    const fn = Sprites[this.type] ? this.type : "slime"; // sprite per enemy type
     Sprites[fn](ctx, this, t);
   }
 }
