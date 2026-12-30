@@ -24,6 +24,7 @@ const Game = {
   gateClosed: false, bossFightActive: false,
   areaGraceT: 0,
   pendingRespawns: [],
+  autosaveT: 0, autosaveFlash: 0,
   camera: { x: 0, y: 0 },
   shakeT: 0, shakeMag: 0,
   fade: 1, fadeDir: -1, pendingSwitch: null,
@@ -292,6 +293,29 @@ const Game = {
   clampCam(v, max) { return Math.max(0, Math.min(max, v)); },
 
   T_HACK() { return 32; }, // tile size (kept numeric for lighting math)
+
+  // ------------------------------------------------ autosave
+  // A save is only "safe" when the world isn't mid-crisis: not during a
+  // boss fight, a fade transition, or with the hero down. Otherwise the
+  // periodic timer waits and saves at the next safe moment.
+  canAutosave() {
+    return (
+      this.state === "play" &&
+      this.player && !this.player.dead &&
+      !this.bossFightActive &&
+      !this.pendingSwitch &&
+      this.fadeDir === 0
+    );
+  },
+
+  autoSaveNow(silent) {
+    if (!this.canAutosave()) return false;
+    this.save();
+    this.autosaveT = 0;
+    this.autosaveFlash = CFG.AUTOSAVE.FLASH;
+    if (!silent) AudioSys.sfx.dialog();
+    return true;
+  },
 
   // ------------------------------------------------ timed respawns
   scheduleRespawn(enemy) {
@@ -822,13 +846,18 @@ const Game = {
     const data = this.load();
     if (data && (data.stage > 0 || data.kills > 0)) {
       this.continueGame();
+      // death-loop guard: never return the hero at the HP an autosave
+      // caught them with — rising again means rising whole
+      this.player.hp = this.player.maxHp;
+      this.player.dead = false;
+      this.player.iframe = 1.5;
       this.stats.deaths++; // preserve death count from this run
     } else {
       // no meaningful save: restart at village, keep progress
       this.player.hp = this.player.maxHp;
       this.player.dead = false;
       this.player.iframe = 1.5;
-      this.enterArea("overworld");
+      this.enterArea("overworld", "start");
       this.state = "play";
     }
     this.toast("You rise again.", "#ffd94a");
@@ -867,6 +896,8 @@ const Game = {
             this.toast(`Your ${CFG.CROPS[pl.crop.type].name} is ready to harvest!`, "#9fe86a");
         }
       }
+    // a new day is a natural autosave checkpoint
+    if (this.state === "play") this.autoSaveNow(true);
   },
 
   onNightStart() {
@@ -1010,9 +1041,15 @@ const Game = {
     // global keys
     if (Input.pressed("KeyM")) AudioSys.toggleMute();
     if (Input.pressed("Escape", "KeyP")) {
-      if (this.state === "play") { this.state = "pause"; AudioSys.sfx.dialog(); }
-      else if (this.state === "pause") this.state = "play";
+      if (this.state === "play") {
+        this.autoSaveNow(true);   // pausing is a natural checkpoint
+        this.state = "pause";
+        AudioSys.sfx.dialog();
+      } else if (this.state === "pause") this.state = "play";
     }
+
+    // autosave indicator fades even in menus
+    if (this.autosaveFlash > 0) this.autosaveFlash = Math.max(0, this.autosaveFlash - dt);
 
     switch (this.state) {
       case "title": {
@@ -1074,6 +1111,10 @@ const Game = {
         this.particles.ember(World.px(pl.tx), World.px(pl.ty) - 6);
       }
     }
+
+    // ---- periodic autosave (only at safe moments) ----
+    this.autosaveT += dt;
+    if (this.autosaveT >= CFG.AUTOSAVE.INTERVAL && this.canAutosave()) this.autoSaveNow();
     // chimney smoke curling over the village
     if (this.areaId === "overworld" && this.area.chimneys) {
       for (const ch of this.area.chimneys) {

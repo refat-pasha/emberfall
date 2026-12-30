@@ -203,6 +203,19 @@ const UI = {
       ctx.stroke();
     }
 
+    // --- autosave indicator (fades under the clock chip) ---
+    if (game.autosaveFlash > 0) {
+      const a = Math.min(1, game.autosaveFlash / 0.9);
+      ctx.globalAlpha = a;
+      ctx.textAlign = "center";
+      ctx.font = `bold 12px ${this.font}`;
+      ctx.fillStyle = "#0a0806";
+      ctx.fillText("\u2726 autosaved", CFG.VIEW_W / 2 + 1, 56);
+      ctx.fillStyle = "#7af2dc";
+      ctx.fillText("\u2726 autosaved", CFG.VIEW_W / 2, 55);
+      ctx.globalAlpha = 1;
+    }
+
     // --- quest tracker (top-right, safely inside the frame) ---
     const qt = game.questText();
     ctx.font = `bold 13px ${this.font}`;

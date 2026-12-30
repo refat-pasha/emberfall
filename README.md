@@ -140,7 +140,10 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - **Timed respawns**: spawn points recycle their fallen monsters (~20–32s), with anti-pop-in spacing
 - XP, leveling, coins, potion looting, hidden chests, three sword tiers
 - **Bram's Forge** — a working shop: potions, weapon ladder, whetstones, heart tonic, seeds, plus the infinite **Temper** and **Attunement** tracks (keyboard + mouse)
-- Quest chain with dialogs, a shrine that saves + heals (localStorage), death/respawn, victory stats screen
+- Quest chain with dialogs, a shrine that saves + heals, death/respawn, victory stats screen
+- **Autosave**: a checkpoint every 45s of play — plus on pause, tab-blur, day change and every
+  milestone — but never mid-boss-fight or mid-transition. Respawning always full-heals, so a
+  wounded autosave can't cause a death loop. A teal `✦ autosaved` chip fades in when it happens
 - Minimap, boss HP bar, quest tracker, pause menu, typewriter dialogs
 - Procedural chiptune music (3 tracks: overworld / cavern / boss) and ~25 synthesized sound effects — zero audio files
 
@@ -170,7 +173,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 191 game-logic assertions, no browser needed
+node tools/headless-test.js        # 205 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js

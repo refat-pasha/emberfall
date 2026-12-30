@@ -34,9 +34,12 @@
   window.addEventListener("resize", resize);
   resize();
 
-  // pause when tab loses focus
+  // pause when tab loses focus — and checkpoint first
   window.addEventListener("blur", () => {
-    if (Game.state === "play") Game.state = "pause";
+    if (Game.state === "play") {
+      Game.autoSaveNow(true);
+      Game.state = "pause";
+    }
   });
 
   // ---- main loop ----

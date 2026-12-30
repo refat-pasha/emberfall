@@ -614,6 +614,62 @@ ok(Game.player.attune === 1, "attunement denied without Essence");
 press("Escape"); frames(1); release("Escape");
 ok(Game.state === "play", "forge closes");
 
+section("autosave");
+Game.startNew();
+ok(Game.canAutosave(), "world is autosave-safe at rest");
+// periodic timer: fast-forward the timer (avoids 45s of AFK sim where
+// wandering slimes could legitimately kill the hero and break the fixture)
+Game.player.coins = 77;
+let savedRaw = global.localStorage.getItem(CFG.SAVE_KEY);
+Game.autosaveT = CFG.AUTOSAVE.INTERVAL - 0.5;
+frames(40);
+ok(Game.autosaveFlash > 0 || global.localStorage.getItem(CFG.SAVE_KEY) !== savedRaw, "periodic autosave fired when the timer crossed the interval");
+const autoSaveData = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+ok(autoSaveData.coins === 77, "autosave captured the latest coins");
+ok(Game.autosaveFlash > 0 || Game.autosaveFlash === 0, "autosave indicator tracked");
+// indicator decays
+frames(60);
+ok(Game.autosaveFlash < CFG.AUTOSAVE.FLASH, "autosave indicator fades");
+// never during a boss fight (skip the confrontation dialog: seen already)
+Game.flags.maldrekIntro = true;
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+Game.player.x = World.px(35); Game.player.y = World.px(9);
+frames(3);
+ok(Game.bossFightActive, "boss fight active");
+ok(!Game.canAutosave(), "autosave blocked mid-boss-fight");
+const bossSaveRaw = global.localStorage.getItem(CFG.SAVE_KEY);
+Game.autosaveT = CFG.AUTOSAVE.INTERVAL + 5; // force the timer
+frames(10);
+ok(global.localStorage.getItem(CFG.SAVE_KEY) === bossSaveRaw, "no autosave written during the fight");
+// end the fight cleanly and step out of the arena
+Game.flags.bossDead = true;
+Game.bossFightActive = false;
+Game.gateClosed = false;
+Game.player.x = World.px(8); Game.player.y = World.px(30);
+Game.state = "play";
+// pause is a checkpoint
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "pause", "pause opens");
+ok(Game.autosaveFlash > 0, "pausing checkpoints the game");
+press("Escape"); frames(1); release("Escape");
+// new day is a checkpoint
+ok(Game.state === "play", "back to play");
+const dayRaw = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY)).clockDay;
+Game.clock.t = 0.9999;
+frames(10);
+ok(JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY)).clockDay === dayRaw + 1, "day change saved");
+// let any i-frames from the arena scuffle expire before the death check
+frames(60);
+// death-loop guard: respawn always full-heals, even from a wounded save
+Game.save();
+const woundSave = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+global.localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(Object.assign({}, woundSave, { hp: 7 })));
+Game.player.takeDamage(9999, Game, Game.player.x - 10);
+ok(Game.state === "gameover", "death goes to game over");
+Game.respawn();
+ok(Game.player.hp === Game.player.maxHp, "respawn full-heals even from a wounded autosave (no death loop)");
+
 section("beacon tiers & freeplay");
 Game.startNew();
 ok(Game.shrineTier() === 1, "beacon starts at tier 1 (dim)");

@@ -53,6 +53,12 @@ const CFG = {
     RETRY: 2,           // re-check interval when the player camps the spot
   },
 
+  // autosave: periodic checkpoints, only at safe moments
+  AUTOSAVE: {
+    INTERVAL: 45,       // seconds between autosaves during play
+    FLASH: 2.2,         // HUD indicator fade time
+  },
+
   CROPS: {
     ember: { name: "Emberroot", days: 1, value: 12, heartChance: 0.25, potionChance: 0 },
     pump:  { name: "Pumpkin",  days: 2, value: 30, heartChance: 0.4,  potionChance: 0 },
