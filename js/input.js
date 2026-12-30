@@ -36,9 +36,20 @@ const Input = {
 
   _updateMouse(e) {
     const r = this._canvas.getBoundingClientRect();
-    this._scale = r.width / CFG.VIEW_W;
-    this.mouse.x = (e.clientX - r.left) / this._scale;
-    this.mouse.y = (e.clientY - r.top) / this._scale;
+    // map into the game's design space, accounting for the letterboxed
+    // viewport (falls back to a full-canvas mapping when unavailable)
+    const vi = (typeof Game !== "undefined" && Game.viewInfo) || null;
+    let x, y;
+    if (vi && vi.scale > 0) {
+      x = (e.clientX - r.left - vi.ox) / vi.scale;
+      y = (e.clientY - r.top - vi.oy) / vi.scale;
+    } else {
+      this._scale = r.width / CFG.VIEW_W;
+      x = (e.clientX - r.left) / this._scale;
+      y = (e.clientY - r.top) / this._scale;
+    }
+    this.mouse.x = x;
+    this.mouse.y = y;
   },
 
   // Held?

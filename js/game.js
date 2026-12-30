@@ -1217,15 +1217,26 @@ const Game = {
   },
 
   // ================================================================ DRAW
+  // World pass: renders the pixel-art scene into the low-res buffer.
   draw() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
+    if (this.state === "prologue" && this.prologue) {
+      UI.prologueArt(ctx, this.prologue.page, this.time, this);
+      return;
+    }
+    if (this.state === "title" || this.state === "victory") return; // pure-UI states
+    this.drawWorld(ctx);
+  },
 
+  // UI pass: drawn straight onto the device-resolution canvas in main.js,
+  // so every glyph rasterizes at the screen's native resolution.
+  drawUI(ctx) {
     if (this.state === "title") { UI.title(ctx, this, this.time); return; }
     if (this.state === "victory") { UI.victory(ctx, this, this.time); return; }
-    if (this.state === "prologue") { UI.prologue(ctx, this, this.time); return; }
+    if (this.state === "prologue") { UI.prologueText(ctx, this, this.time); return; }
 
-    this.drawPlay(ctx);
+    this.drawPlayUI(ctx);
 
     if (this.state === "pause") UI.pause(ctx, this);
     if (this.state === "shop") UI.shop(ctx, this);
@@ -1239,7 +1250,7 @@ const Game = {
     }
   },
 
-  drawPlay(ctx) {
+  drawWorld(ctx) {
     const t = this.time;
     // snap camera & shake to the 2px pixel grid (no sub-pixel shimmer)
     const snap = (v) => Math.round(v / 2) * 2;
@@ -1344,7 +1355,6 @@ const Game = {
       pr.kind === "bolt" ? Sprites.bolt(ctx, pr, t) : Sprites.rockProj(ctx, pr, t);
 
     this.particles.draw(ctx);
-    this.dmgNums.draw(ctx);
 
     ctx.restore();
 
@@ -1364,22 +1374,30 @@ const Game = {
       ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
     }
 
-    // ---- UI ----
-    if (this.state === "play" || this.state === "dialog") {
+    // (world scene ends here; the UI tail moved to drawPlayUI)
+  },
+
+  drawPlayUI(ctx) {
+    const t = this.time;
+    if (["play", "dialog", "shop", "plant", "pause"].includes(this.state)) {
       UI.hud(ctx, this, t);
       UI.toasts(ctx, this);
       UI.banner(ctx, this);
       if (this.state === "dialog") UI.dialog(ctx, this);
-      // early controls hint
-      if (this.hintT > 0) {
+      if (this.hintT > 0 && this.state === "play") {
         ctx.globalAlpha = Math.min(1, this.hintT / 4);
-        ctx.font = `13px ${UI.font}`;
+        ctx.font = `14px ${UI.font}`;
         ctx.textAlign = "left";
-        ctx.fillStyle = "rgba(232,224,204,0.9)";
-        ctx.fillText("WASD move \u00b7 Space attack \u00b7 Shift roll \u00b7 E talk \u00b7 Q potion \u00b7 M mute", 16, CFG.VIEW_H - 12);
+        ctx.fillStyle = "rgba(232,224,204,0.95)";
+        ctx.shadowColor = "rgba(0,0,0,0.8)";
+        ctx.shadowBlur = 4;
+        ctx.fillText("WASD move · Space attack · Shift roll · E talk · Q potion · M mute", 16, CFG.VIEW_H - 12);
+        ctx.shadowBlur = 0;
         ctx.globalAlpha = 1;
       }
     }
+    // floating damage numbers ride the crisp UI layer
+    if (this.state !== "gameover" && this.state !== "title") this.dmgNums.draw(ctx);
   },
 
   sprites_safe(ctx, fn) { fn(); },

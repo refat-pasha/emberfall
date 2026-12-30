@@ -32,7 +32,7 @@ const UI = {
     ctx.strokeStyle = hover ? (opts.accent || "#ffcf6a") : "#6a5f4a";
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    ctx.fillStyle = hover ? "#ffe9b0" : "#cfc6b0";
+    ctx.fillStyle = hover ? "#ffe9b0" : "#d8d0c0";
     ctx.font = `bold ${opts.size || 20}px ${this.font}`;
     ctx.textAlign = "center";
     ctx.fillText(label, x + w / 2, y + h / 2 + (opts.size || 20) * 0.34);
@@ -55,7 +55,7 @@ const UI = {
     ctx.strokeStyle = "#8a7a5a";
     ctx.strokeRect(20.5, 20.5, 39, 47);
     ctx.fillStyle = "#ffe27a";
-    ctx.font = `bold 12px ${this.font}`;
+    ctx.font = `bold 14px ${this.font}`;
     ctx.fillText("LV", 33, 34);
     ctx.fillStyle = "#fff";
     ctx.font = `bold 22px ${this.font}`;
@@ -76,7 +76,7 @@ const UI = {
     ctx.fillStyle = "rgba(255,255,255,0.15)";
     ctx.fillRect(hx, hy, hw * hpr, 4);
     ctx.fillStyle = "#fff";
-    ctx.font = `bold 12px ${this.font}`;
+    ctx.font = `bold 14px ${this.font}`;
     ctx.textAlign = "center";
     ctx.fillText(`${Math.ceil(p.hp)} / ${p.maxHp}`, hx + hw / 2, hy + 12);
 
@@ -98,19 +98,19 @@ const UI = {
     ctx.fillRect(72, iy, 8, 10);
     ctx.fillStyle = "#d8dee8";
     ctx.fillRect(74, iy - 3, 4, 4);
-    ctx.fillStyle = "#cfc6b0";
-    ctx.font = `bold 12px ${this.font}`;
+    ctx.fillStyle = "#d8d0c0";
+    ctx.font = `bold 14px ${this.font}`;
     ctx.fillText(`x${p.potions}`, 84, iy + 9);
-    ctx.fillStyle = "#8a8272";
-    ctx.font = `12px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
+    ctx.font = `13px ${this.font}`;
     ctx.fillText("[Q]", 110, iy + 9);
     // coins
     ctx.fillStyle = "#f2c832";
     ctx.beginPath(); ctx.arc(136, iy + 5, 5, 0, 7); ctx.fill();
     ctx.fillStyle = "#c89a18";
     ctx.beginPath(); ctx.arc(136, iy + 5, 2.6, 0, 7); ctx.fill();
-    ctx.fillStyle = "#cfc6b0";
-    ctx.font = `bold 12px ${this.font}`;
+    ctx.fillStyle = "#d8d0c0";
+    ctx.font = `bold 14px ${this.font}`;
     ctx.fillText(String(p.coins), 146, iy + 9);
     // key
     if (p.hasKey) {
@@ -118,27 +118,27 @@ const UI = {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(182, iy + 3, 3, 0, 7); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(185, iy + 5); ctx.lineTo(190, iy + 10); ctx.stroke();
-      ctx.fillStyle = "#cfc6b0";
-      ctx.font = `12px ${this.font}`;
+      ctx.fillStyle = "#d8d0c0";
+      ctx.font = `13px ${this.font}`;
       ctx.fillText("Key", 194, iy + 9);
     }
     // ATK / SPD + resource stat rows (high contrast)
-    ctx.font = `bold 12px ${this.font}`;
+    ctx.font = `bold 14px ${this.font}`;
     const statY = iy + 24;
-    ctx.fillStyle = "#cfc6b0";
+    ctx.fillStyle = "#d8d0c0";
     ctx.fillText(`ATK ${p.dmg}`, 72, statY);
     ctx.fillStyle = "#9fe0c8";
-    ctx.fillText(`SPD ${Math.round(p.speed)}`, 134, statY);
+    ctx.fillText(`SPD ${Math.round(p.speed)}`, 142, statY);
     ctx.fillStyle = "#7af2dc";
-    ctx.fillText(`★${game.shrineTier()}`, 200, statY);
+    ctx.fillText(`★${game.shrineTier()}`, 216, statY);
     const resY = statY + 14;
     ctx.fillStyle = "#b89aff";
     ctx.fillText(`Dusk ${p.duskShards}`, 72, resY);
     ctx.fillStyle = "#9fe86a";
-    ctx.fillText(`Ess ${p.essence}`, 142, resY);
+    ctx.fillText(`Ess ${p.essence}`, 152, resY);
     if (p.seedCount > 0) {
-      ctx.fillStyle = "#8a8272";
-      ctx.fillText(`seeds ${p.seedCount}`, 200, resY);
+      ctx.fillStyle = "#a8a090";
+      ctx.fillText(`seeds ${p.seedCount}`, 210, resY);
     }
     if (p.temper > 0) {
       ctx.fillStyle = "#b89aff";
@@ -149,15 +149,15 @@ const UI = {
       ctx.beginPath();
       ctx.moveTo(72, iy + 40); ctx.lineTo(76, iy + 34); ctx.lineTo(80, iy + 40); ctx.lineTo(76, iy + 45);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#cfc6b0";
-      ctx.font = `12px ${this.font}`;
+      ctx.fillStyle = "#d8d0c0";
+      ctx.font = `13px ${this.font}`;
       ctx.fillText("Ember Shard", 84, iy + 43);
     }
 
     // --- day / night clock (top-center) ---
     ctx.font = `bold 14px ${this.font}`;
     const dayTxt = `Day ${game.clock.day}`;
-    ctx.font = `12px ${this.font}`;
+    ctx.font = `13px ${this.font}`;
     const phTxt = game.phaseName();
     const dayW = ctx.measureText(dayTxt).width;
     ctx.font = `bold 14px ${this.font}`;
@@ -167,10 +167,10 @@ const UI = {
     const ph2 = game.phase();
     ctx.textAlign = "left";
     ctx.fillStyle = "#ffe9b0";
-    ctx.font = `bold 14px ${this.font}`;
+    ctx.font = `bold 15px ${this.font}`;
     ctx.fillText(dayTxt, cx2 + 12, 34);
-    ctx.fillStyle = ph2 === "night" ? "#9fb0e8" : (ph2 === "dusk" ? "#ffb46a" : "#c8c0a8");
-    ctx.font = `12px ${this.font}`;
+    ctx.fillStyle = ph2 === "night" ? "#9fb0e8" : (ph2 === "dusk" ? "#ffb46a" : "#d8d0b8");
+    ctx.font = `13px ${this.font}`;
     ctx.fillText(phTxt, cx2 + 16 + dayW2, 34);
     // phase icon
     const ix = cx2 + cw - 20, iy2 = 29;
@@ -208,7 +208,7 @@ const UI = {
       const a = Math.min(1, game.autosaveFlash / 0.9);
       ctx.globalAlpha = a;
       ctx.textAlign = "center";
-      ctx.font = `bold 12px ${this.font}`;
+      ctx.font = `bold 14px ${this.font}`;
       ctx.fillStyle = "#0a0806";
       ctx.fillText("\u2726 autosaved", CFG.VIEW_W / 2 + 1, 56);
       ctx.fillStyle = "#7af2dc";
@@ -218,15 +218,15 @@ const UI = {
 
     // --- quest tracker (top-right, safely inside the frame) ---
     const qt = game.questText();
-    ctx.font = `bold 13px ${this.font}`;
+    ctx.font = `bold 14px ${this.font}`;
     const qw = ctx.measureText(qt).width;
     const qPanelW = Math.max(200, qw + 36);
     const qx = CFG.VIEW_W - 16 - qPanelW;
     this.panel(ctx, qx, 12, qPanelW, 34);
     ctx.fillStyle = "#ffd94a";
-    ctx.font = `bold 13px ${this.font}`;
+    ctx.font = `bold 14px ${this.font}`;
     ctx.textAlign = "right";
-    ctx.fillText(qt, CFG.VIEW_W - 34, 33);
+    ctx.fillText(qt, CFG.VIEW_W - 36, 34);
 
     // --- minimap (bottom-right) ---
     this.minimap(ctx, game);
@@ -237,7 +237,7 @@ const UI = {
       const bw = 420, bx = (CFG.VIEW_W - bw) / 2, by = CFG.VIEW_H - 46;
       ctx.textAlign = "center";
       ctx.fillStyle = "#e8d8c0";
-      ctx.font = `bold 15px ${this.font}`;
+      ctx.font = `bold 16px ${this.font}`;
       ctx.fillText("MALDREK, STONE WARDEN", CFG.VIEW_W / 2, by - 8);
       ctx.fillStyle = "#0a0a10";
       ctx.fillRect(bx, by, bw, 14);
@@ -257,7 +257,7 @@ const UI = {
       const ix3 = it.x, iy3 = it.y - 46 + Math.sin(t * 4) * 2;
       ctx.fillStyle = "rgba(10,10,16,0.85)";
       const label = it.label || "E";
-      ctx.font = `bold 12px ${this.font}`;
+      ctx.font = `bold 14px ${this.font}`;
       const lw = ctx.measureText(label).width + 14;
       ctx.fillRect(ix3 - lw / 2, iy3 - 11, lw, 18);
       ctx.strokeStyle = "#ffcf6a";
@@ -303,7 +303,7 @@ const UI = {
       const a = toast.life > toast.maxLife - 0.3 ? 1 - (toast.maxLife - toast.life) / 0.3
         : toast.life < 0.4 ? toast.life / 0.4 : 1;
       ctx.globalAlpha = a;
-      ctx.font = `bold 15px ${this.font}`;
+      ctx.font = `bold 16px ${this.font}`;
       const tw = ctx.measureText(toast.text).width + 28;
       const x = (CFG.VIEW_W - tw) / 2;
       ctx.fillStyle = "rgba(12,10,18,0.88)";
@@ -327,13 +327,13 @@ const UI = {
     ctx.fillStyle = "rgba(10,8,14,0.5)";
     ctx.fillRect(0, 190, CFG.VIEW_W, 74);
     ctx.fillStyle = "#ffcf6a";
-    ctx.font = `bold 34px ${this.font}`;
+    ctx.font = `bold 36px ${this.font}`;
     ctx.fillText(b.text, CFG.VIEW_W / 2 + 2, 228 + 2);
     ctx.fillStyle = b.color || "#ffe9b0";
     ctx.fillText(b.text, CFG.VIEW_W / 2, 228);
     if (b.sub) {
-      ctx.font = `italic 16px ${this.font}`;
-      ctx.fillStyle = "#cfc6b0";
+      ctx.font = `italic 17px ${this.font}`;
+      ctx.fillStyle = "#d8d0c0";
       ctx.fillText(b.sub, CFG.VIEW_W / 2, 254);
     }
     ctx.globalAlpha = 1;
@@ -344,7 +344,7 @@ const UI = {
     ctx.fillStyle = "rgba(8,6,12,0.68)";
     ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
 
-    const w = 540, h = 560; // 10 rows: 60 header + 10x48 = 540 + footer
+    const w = 560, h = 588; // header + 10x52 rows + footer, roomy descriptions
     const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
     this.panel(ctx, x, y, w, h, { accent: "#ffcf6a" });
 
@@ -353,8 +353,8 @@ const UI = {
     ctx.font = `bold 22px ${this.font}`;
     ctx.fillStyle = "#ffe9b0";
     ctx.fillText("BRAM'S FORGE", x + 22, y + 32);
-    ctx.font = `italic 12px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.font = `italic 14px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("“Coin sharpens steel, and Dusk shards temper it. What'll it be?”", x + 22, y + 50);
 
     // coin purse (top-right)
@@ -368,15 +368,15 @@ const UI = {
     ctx.textAlign = "right";
     ctx.fillText(String(p.coins), x + w - 26, y + 34);
     ctx.textAlign = "left";
-    ctx.font = `12px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("your coin", x + w - 100, y + 48);
 
     // items (compact rows — the catalogue grows with every chapter)
     const rows = [];
     const items = game.SHOP_ITEMS;
-    const stride = 48, rowH = 44;
-    let ry = y + 60;
+    const stride = 52, rowH = 48;
+    let ry = y + 58;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const selected = game.shop.sel === i;
@@ -389,21 +389,21 @@ const UI = {
       }
       rows.push({ x: x + 14, y: ry, w: w - 28, h: rowH });
 
-      this.shopIcon(ctx, it.id, x + 28, ry + 22, game);
+      this.shopIcon(ctx, it.id, x + 30, ry + 24, game);
 
       ctx.textAlign = "left";
-      ctx.font = `bold 13px ${this.font}`;
-      ctx.fillStyle = selected ? "#ffe9b0" : "#e8e0cc";
-      ctx.fillText(it.name, x + 52, ry + 18);
-      ctx.font = `11px ${this.font}`;
-      ctx.fillStyle = "#8a8272";
-      ctx.fillText(it.desc, x + 52, ry + 34);
+      ctx.font = `bold 14px ${this.font}`;
+      ctx.fillStyle = selected ? "#ffe9b0" : "#f0e8d8";
+      ctx.fillText(it.name, x + 54, ry + 19);
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#a8a090";
+      ctx.fillText(it.desc, x + 54, ry + 35);
 
       const owned = !it.can(game);
       ctx.textAlign = "right";
-      ctx.font = `bold 13px ${this.font}`;
-      if (owned) ctx.fillStyle = "#6a7a6a";
-      else if (p.coins < it.cost) ctx.fillStyle = "#a86050";
+      ctx.font = `bold 14px ${this.font}`;
+      if (owned) ctx.fillStyle = "#7a8a7a";
+      else if (p.coins < it.cost) ctx.fillStyle = "#c07868";
       else ctx.fillStyle = "#ffd94a";
       ctx.fillText(owned ? "✓ OWNED" : `${it.cost} c`, x + w - 24, ry + 26);
       ry += stride;
@@ -412,8 +412,8 @@ const UI = {
 
     // footer hints
     ctx.textAlign = "center";
-    ctx.font = `12px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("↑↓ or hover — choose      Enter / E / click — buy      Esc — leave", CFG.VIEW_W / 2, y + h - 12);
   },
   shopIcon(ctx, id, cx, cy, game) {
@@ -517,18 +517,18 @@ const UI = {
       rows.push({ x: x + 12, y: ry, w: w - 24, h: 46 });
       this.cropIcon(ctx, key, x + 32, ry + 23);
       ctx.textAlign = "left";
-      ctx.font = `bold 14px ${this.font}`;
-      ctx.fillStyle = selected ? "#ffe9b0" : "#e8e0cc";
+      ctx.font = `bold 15px ${this.font}`;
+      ctx.fillStyle = selected ? "#ffe9b0" : "#ece4d4";
       ctx.fillText(crop.name, x + 54, ry + 20);
-      ctx.font = `12px ${this.font}`;
-      ctx.fillStyle = "#8a8272";
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#a8a090";
       ctx.fillText(`${crop.days} day${crop.days > 1 ? "s" : ""} \u00b7 sells ${crop.value}c \u00b7 x${game.player.seeds[key]}`, x + 54, ry + 36);
       ry += 52;
     }
     pl.rows = rows;
     ctx.textAlign = "center";
-    ctx.font = `12px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("Enter \u2014 plant    Esc \u2014 cancel", CFG.VIEW_W / 2, y + h - 10);
   },
 
@@ -562,12 +562,12 @@ const UI = {
   },
 
   // ---------- prologue cutscene ----------
-  prologue(ctx, game, t) {
+  prologueText(ctx, game, t) {
     const pr = game.prologue;
     if (!pr) return;
     const page = game.PROLOGUE[pr.page];
 
-    this.prologueArt(ctx, pr.page, t, game);
+    // (the scene art renders in the pixelated world pass)
 
     // readability veil over the lower half
     const g = ctx.createLinearGradient(0, 270, 0, 600);
@@ -579,14 +579,14 @@ const UI = {
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#0a0806";
-    ctx.font = `bold 30px ${this.font}`;
+    ctx.font = `bold 32px ${this.font}`;
     ctx.fillText(page.title, CFG.VIEW_W / 2 + 2, 374);
     ctx.fillStyle = "#ffcf6a";
     ctx.fillText(page.title, CFG.VIEW_W / 2, 372);
 
     // typewriter lines
-    ctx.font = `17px ${this.font}`;
-    ctx.fillStyle = "#e8e0cc";
+    ctx.font = `18px ${this.font}`;
+    ctx.fillStyle = "#f0e8d8";
     let remaining = Math.floor(pr.chars);
     let yy = 416;
     for (const line of page.lines) {
@@ -598,14 +598,14 @@ const UI = {
 
     // page dots
     for (let i = 0; i < game.PROLOGUE.length; i++) {
-      ctx.fillStyle = i === pr.page ? "#ffcf6a" : "#4a4358";
+      ctx.fillStyle = i === pr.page ? "#ffcf6a" : "#6a6378";
       ctx.beginPath();
       ctx.arc(CFG.VIEW_W / 2 + (i - (game.PROLOGUE.length - 1) / 2) * 26, 560, i === pr.page ? 4 : 3, 0, 7);
       ctx.fill();
     }
 
-    ctx.font = `12px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("Enter — continue    Esc — skip", CFG.VIEW_W / 2, 586);
 
     game.particles.draw(ctx);
@@ -887,7 +887,7 @@ const UI = {
     this.panel(ctx, x, y, w, h, { accent: "#ffcf6a" });
     // name tag
     if (d.name) {
-      ctx.font = `bold 15px ${this.font}`;
+      ctx.font = `bold 16px ${this.font}`;
       const nw = ctx.measureText(d.name).width + 20;
       ctx.fillStyle = "#2a2438";
       ctx.fillRect(x + 14, y - 14, nw, 24);
@@ -900,8 +900,8 @@ const UI = {
     // portrait-less text with typewriter
     const line = d.lines[d.idx] || "";
     const shown = line.substring(0, Math.floor(d.chars));
-    ctx.fillStyle = "#e8e0cc";
-    ctx.font = `16px ${this.font}`;
+    ctx.fillStyle = "#f0e8d8";
+    ctx.font = `17px ${this.font}`;
     this.wrappedText(ctx, shown, x + 22, y + 34, w - 44, 22);
     if (d.chars >= line.length) {
       const by = y + h - 18 + Math.sin(performance.now() / 200) * 2;
@@ -958,7 +958,7 @@ const UI = {
     ctx.fillStyle = lg2;
     ctx.fillText("EMBERFALL", CFG.VIEW_W / 2, 160);
     ctx.font = `italic 17px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.fillStyle = "#a8a090";
     ctx.fillText("a tiny handcrafted action adventure RPG", CFG.VIEW_W / 2, 192);
 
     // buttons
@@ -973,7 +973,7 @@ const UI = {
     if (game.showHelp) {
       this.panel(ctx, CFG.VIEW_W / 2 - 260, hasSave ? 440 : 382, 520, hasSave ? 150 : 130);
       ctx.textAlign = "left";
-      ctx.fillStyle = "#cfc6b0";
+      ctx.fillStyle = "#d8d0c0";
       ctx.font = `14px ${this.font}`;
       const lines = [
         "Move  \u2014  WASD / Arrows          Attack  \u2014  Space / J",
@@ -987,8 +987,8 @@ const UI = {
       for (const ln of lines) { ctx.fillText(ln, CFG.VIEW_W / 2 - 240, yy); yy += 20; }
     }
     ctx.textAlign = "center";
-    ctx.fillStyle = "#4a4358";
-    ctx.font = `12px ${this.font}`;
+    ctx.fillStyle = "#6a6378";
+    ctx.font = `13px ${this.font}`;
     ctx.fillText("v1.0 \u00b7 everything you see is drawn by code", CFG.VIEW_W / 2, CFG.VIEW_H - 18);
   },
 
@@ -1000,7 +1000,7 @@ const UI = {
     ctx.font = `bold 40px ${this.font}`;
     ctx.fillText("PAUSED", CFG.VIEW_W / 2, 140);
     ctx.font = `italic 14px ${this.font}`;
-    ctx.fillStyle = "#8a8272";
+    ctx.fillStyle = "#a8a090";
     ctx.fillText(game.area.name, CFG.VIEW_W / 2, 168);
 
     const bw = 260, bh = 44, bx = (CFG.VIEW_W - bw) / 2;
@@ -1012,7 +1012,7 @@ const UI = {
     if (game.showHelp) {
       this.panel(ctx, CFG.VIEW_W / 2 - 260, 440, 520, 132);
       ctx.textAlign = "left";
-      ctx.fillStyle = "#cfc6b0";
+      ctx.fillStyle = "#d8d0c0";
       ctx.font = `14px ${this.font}`;
       const lines = [
         "Move \u2014 WASD/Arrows   Attack \u2014 Space/J   Roll \u2014 Shift/K",
@@ -1032,7 +1032,7 @@ const UI = {
     ctx.fillStyle = "#e0483c";
     ctx.font = `bold 52px ${this.font}`;
     ctx.fillText("YOU HAVE FALLEN", CFG.VIEW_W / 2, 200);
-    ctx.font = `italic 16px ${this.font}`;
+    ctx.font = `italic 17px ${this.font}`;
     ctx.fillStyle = "#a8888a";
     ctx.fillText("The embers of your quest still glow...", CFG.VIEW_W / 2, 236);
     const bw = 260, bh = 46, bx = (CFG.VIEW_W - bw) / 2;
@@ -1053,20 +1053,20 @@ const UI = {
     ctx.font = `bold 44px ${this.font}`;
     ctx.fillText("SEASON ONE — THE BEACON BURNS", CFG.VIEW_W / 2, 116);
     ctx.font = `italic 15px ${this.font}`;
-    ctx.fillStyle = "#cfc6b0";
+    ctx.fillStyle = "#d8d0c0";
 
     // epilogue
     this.panel(ctx, CFG.VIEW_W / 2 - 300, 140, 600, 84, { accent: "#ff9b3d" });
-    ctx.font = `14px ${this.font}`;
-    ctx.fillStyle = "#e8e0cc";
+    ctx.font = `15px ${this.font}`;
+    ctx.fillStyle = "#f0e8d8";
     const epi = [
       "The shard drinks the dawn. For the first time in three winters, every window",
       "in Eldergrove glows amber. Crops will remember how to be gold.",
     ];
     ctx.fillText(epi[0], CFG.VIEW_W / 2, 166);
     ctx.fillText(epi[1], CFG.VIEW_W / 2, 186);
-    ctx.font = `italic 13px ${this.font}`;
-    ctx.fillStyle = "#9a917e";
+    ctx.font = `italic 14px ${this.font}`;
+    ctx.fillStyle = "#b0a894";
     ctx.fillText("\u201cThe watch is over,\u201d the Elder says \u2014 and for the first time in years, he smiles.", CFG.VIEW_W / 2, 210);
     ctx.fillText("Somewhere beneath the hills, an old watchman finally sleeps.", CFG.VIEW_W / 2, 228);
 
@@ -1075,7 +1075,7 @@ const UI = {
     const mins = Math.floor(s.time / 60), secs = Math.floor(s.time % 60);
     this.panel(ctx, CFG.VIEW_W / 2 - 200, 248, 400, 150);
     ctx.font = `16px ${this.font}`;
-    ctx.fillStyle = "#e8e0cc";
+    ctx.fillStyle = "#f0e8d8";
     const rows = [
       ["Days survived", String(game.clock.day)],
       ["Time", `${mins}:${String(secs).padStart(2, "0")}`],
@@ -1087,7 +1087,7 @@ const UI = {
     let yy = 270;
     for (const [k, v] of rows) {
       ctx.textAlign = "left";
-      ctx.fillStyle = "#8a8272";
+      ctx.fillStyle = "#a8a090";
       ctx.fillText(k, CFG.VIEW_W / 2 - 176, yy);
       ctx.textAlign = "right";
       ctx.fillStyle = "#ffe9b0";

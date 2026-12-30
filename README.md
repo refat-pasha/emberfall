@@ -122,7 +122,9 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 
 ## Features
 
-- Pixel-art rendering: half-resolution buffer, nearest-neighbor 2x upscale, pixel-grid camera snapping
+- Pixel-art world: half-resolution buffer, nearest-neighbor upscale, pixel-grid camera snapping
+- **Crisp UI on every device**: text renders at the screen's native resolution (DPR-aware canvas,
+  letterboxed blit) — never inside the pixel buffer, never CSS-scaled away. Minimum font 13px
 - Stardew-style overworld: warm lush grass, sandy shores, organic path edges with rounded corners + overhanging blades
 - **Baked lighting pass**: sun-angled drop shadows from houses/fences/signs, ambient-occlusion crevices at every base, soft gradient contact shadows under entities
 - **Architecture with depth**: per-house roof palettes (warm shingle / slate), overlapping shingle rows, eave overhangs with cast shadow, chimneys with curling smoke, flower boxes, porch steps, moss & weathering

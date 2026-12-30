@@ -12,29 +12,22 @@
     overflow: hidden;
     font-family: Georgia, 'Times New Roman', serif;
   }
-  #wrap {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform-origin: center center;
-  }
   #gameCanvas {
     display: block;
-    background: #0b0d14;
-    box-shadow: 0 0 80px rgba(255, 140, 40, 0.12), 0 0 8px rgba(0,0,0,0.8);
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+    position: fixed;
+    left: 0; top: 0;
     cursor: default;
   }
   #note {
     position: fixed; bottom: 8px; width: 100%;
     text-align: center; color: #3a3f52; font-size: 12px;
-    letter-spacing: 1px; user-select: none; pointer-events: none;
+    letter-spacing: 1px; user-select: none; pointer-events: none; z-index: 2;
   }
 </style>
 </head>
 <body>
-  <div id="wrap"><canvas id="gameCanvas" width="960" height="600"></canvas></div>
-  <div id="note">EMBERFALL &mdash; a tiny handcrafted action RPG &middot; WASD move &middot; Space attack &middot; Shift roll &middot; E interact &middot; Q potion</div>
+  <canvas id="gameCanvas"></canvas>
+  <div id="note">EMBERFALL &mdash; WASD move &middot; Space attack &middot; Shift roll &middot; E interact &middot; Q potion</div>
   <script src="js/config.js"></script>
   <script src="js/content.js"></script>
   <script src="js/input.js"></script>
