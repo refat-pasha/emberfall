@@ -831,7 +831,31 @@ const Sprites = {
     }
   },
 
-  // swaying tall-grass highlight blades (dynamic layer over the baked tufts)
+  // quest marker: bobbing gold diamond + halo at the objective
+  questMarker(ctx, x, y, t) {
+    const bob = Math.sin(t * 2.6) * 4;
+    const pulse = 0.5 + Math.sin(t * 4) * 0.5;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(x, y - 26 + bob, 2, x, y - 26 + bob, 22);
+    g.addColorStop(0, `rgba(255,220,110,${0.4 + pulse * 0.25})`);
+    g.addColorStop(1, "rgba(255,180,60,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y - 26 + bob, 22, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = `rgba(255,217,74,${0.55 + pulse * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y - 26 + bob, 8 + pulse * 2, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#ffd94a";
+    ctx.beginPath();
+    ctx.moveTo(x, y - 34 + bob);
+    ctx.lineTo(x + 5, y - 26 + bob);
+    ctx.lineTo(x, y - 18 + bob);
+    ctx.lineTo(x - 5, y - 26 + bob);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillRect(x - 1, y - 31 + bob, 2, 5);
+  },
   swayGrass(ctx, px, py, t) {
     const sway = Math.sin(t * 1.7 + px * 0.12 + py * 0.3) * 2.4;
     ctx.strokeStyle = "rgba(120,200,90,0.55)";

@@ -229,7 +229,7 @@ const UI = {
     ctx.fillText(qt, CFG.VIEW_W - 36, 34);
 
     // --- minimap (bottom-right) ---
-    this.minimap(ctx, game);
+    this.minimap(ctx, game, t);
 
     // --- boss bar ---
     const boss = game.enemies.find((e) => e.type === "golem" && !e.dead);
@@ -267,18 +267,48 @@ const UI = {
       ctx.fillText(label, ix3, iy3 + 2);
     }
   },
-  minimap(ctx, game) {
+  minimap(ctx, game, t) {
     const area = game.area;
     const mw = 150, mh = Math.round(150 * (area.h / area.w));
     const mx = CFG.VIEW_W - mw - 14, my = CFG.VIEW_H - mh - 14;
     this.panel(ctx, mx - 4, my - 4, mw + 8, mh + 8, { alpha: 0.75 });
     ctx.drawImage(area.minimap, mx, my, mw, mh);
     const sx = mw / area.w / CFG.TILE, sy = mh / area.h / CFG.TILE;
-    // entities
+    const pulse = 0.5 + Math.sin((t || 0) * 4) * 0.5;
+
+    // quest zone highlight (e.g. the vermin grounds)
+    const qt = game.questTarget();
+    if (qt && qt.area === game.areaId && qt.zone) {
+      ctx.fillStyle = `rgba(255,217,74,${0.10 + pulse * 0.10})`;
+      ctx.fillRect(mx + qt.zone.x0 * 32 * sx, my + qt.zone.y0 * 32 * sy,
+        (qt.zone.x1 - qt.zone.x0) * 32 * sx, (qt.zone.y1 - qt.zone.y0) * 32 * sy);
+      ctx.strokeStyle = `rgba(255,217,74,${0.35 + pulse * 0.25})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx + qt.zone.x0 * 32 * sx, my + qt.zone.y0 * 32 * sy,
+        (qt.zone.x1 - qt.zone.x0) * 32 * sx, (qt.zone.y1 - qt.zone.y0) * 32 * sy);
+    }
+
+    // entities — bosses get distinct markers
     for (const e of game.enemies) {
       if (e.dead) continue;
-      ctx.fillStyle = e.type === "golem" ? "#c85aff" : "#ff5a4a";
-      ctx.fillRect(mx + e.x * sx - 1, my + e.y * sy - 1, e.type === "golem" ? 5 : 2.5, e.type === "golem" ? 5 : 2.5);
+      const ex = mx + e.x * sx, ey = my + e.y * sy;
+      if (e.type === "golem") {
+        // the Stone Warden: big purple dot with a pulsing ring
+        ctx.fillStyle = "#c85aff";
+        ctx.fillRect(ex - 2.5, ey - 2.5, 5, 5);
+        ctx.strokeStyle = `rgba(200,90,255,${0.45 + pulse * 0.45})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(ex, ey, 4.5 + pulse * 2.5, 0, 7); ctx.stroke();
+      } else if (e.type === "alpha") {
+        // the Alpha Crawler: violet diamond
+        ctx.fillStyle = "#b89aff";
+        ctx.beginPath();
+        ctx.moveTo(ex, ey - 3.5); ctx.lineTo(ex + 3.5, ey); ctx.lineTo(ex, ey + 3.5); ctx.lineTo(ex - 3.5, ey);
+        ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = "#ff5a4a";
+        ctx.fillRect(ex - 1, ey - 1, 2.5, 2.5);
+      }
     }
     for (const n of game.npcs) {
       ctx.fillStyle = "#ffe27a";
@@ -289,11 +319,36 @@ const UI = {
       ctx.fillStyle = "#d9b64a";
       ctx.fillRect(mx + World.px(c.tx) * sx - 1.5, my + World.px(c.ty) * sy - 1.5, 3, 3);
     }
+
+    // quest target: pulsing gold diamond + ring
+    if (qt && qt.area === game.areaId) {
+      const qx = mx + qt.x * sx, qy = my + qt.y * sy;
+      ctx.strokeStyle = `rgba(255,217,74,${0.55 + pulse * 0.45})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(qx, qy, 4.5 + pulse * 2.5, 0, 7); ctx.stroke();
+      ctx.fillStyle = "#ffd94a";
+      ctx.beginPath();
+      ctx.moveTo(qx, qy - 4.5); ctx.lineTo(qx + 3.5, qy); ctx.lineTo(qx, qy + 4.5); ctx.lineTo(qx - 3.5, qy);
+      ctx.closePath(); ctx.fill();
+    }
+
     // player
     ctx.fillStyle = "#fff";
     ctx.fillRect(mx + game.player.x * sx - 2, my + game.player.y * sy - 2, 4, 4);
     ctx.strokeStyle = "#000";
     ctx.strokeRect(mx + game.player.x * sx - 2.5, my + game.player.y * sy - 2.5, 5, 5);
+
+    // goal lives in another area: a chip pointing the way
+    if (qt && qt.area !== game.areaId) {
+      const label = `\u27a2 Goal: ${qt.area === "cavern" ? "Ember Cavern" : "the village"}`;
+      ctx.font = `bold 13px ${this.font}`;
+      const tw = ctx.measureText(label).width + 18;
+      const chx = mx + mw / 2 - tw / 2, chy = my - 32;
+      this.panel(ctx, chx, chy, tw, 22, { alpha: 0.9 });
+      ctx.fillStyle = "#ffd94a";
+      ctx.textAlign = "center";
+      ctx.fillText(label, chx + tw / 2, chy + 15);
+    }
   },
 
   // ---------- toasts & quest banner ----------

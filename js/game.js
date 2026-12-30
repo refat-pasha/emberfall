@@ -398,6 +398,23 @@ const Game = {
     return "The Dimming Crossroads";
   },
 
+  // Where the current objective lives — feeds the minimap marker,
+  // the in-world bobbing marker and the screen-edge arrow.
+  questTarget() {
+    switch (this.quest.stage) {
+      case 0: return { area: "overworld", x: World.px(16), y: World.px(31), label: "Elder Rowan" };
+      case 1: return {
+        area: "overworld",
+        zone: { x0: 27, y0: 26, x1: 55, y1: 41 }, // meadow + north road vermin grounds
+        x: World.px(38), y: World.px(32), label: "Dusk vermin",
+      };
+      case 2: return { area: "overworld", x: World.px(40), y: World.px(7), label: "Iron Key chest" };
+      case 3: return this.flags.bossDead ? null : { area: "cavern", x: World.px(35), y: World.px(9), label: "The Stone Warden" };
+      case 4: return { area: "overworld", x: World.px(12), y: World.px(32), label: "The beacon" };
+      default: return null; // freeplay: the valley is yours
+    }
+  },
+
   // The beacon's tier is derived from story progress — no extra state to save.
   shrineTier() {
     if (this.quest.stage >= 5) return 5;
@@ -1350,6 +1367,10 @@ const Game = {
     draws.sort((a, b) => a.y - b.y);
     for (const d of draws) d.fn();
 
+    // quest marker bobbing at the current objective
+    const qtM = this.questTarget();
+    if (qtM && qtM.area === this.areaId) Sprites.questMarker(ctx, qtM.x, qtM.y, t);
+
     // projectiles
     for (const pr of this.projectiles)
       pr.kind === "bolt" ? Sprites.bolt(ctx, pr, t) : Sprites.rockProj(ctx, pr, t);
@@ -1398,6 +1419,33 @@ const Game = {
     }
     // floating damage numbers ride the crisp UI layer
     if (this.state !== "gameover" && this.state !== "title") this.dmgNums.draw(ctx);
+
+    // screen-edge arrow pointing at a distant quest target
+    const qtA = this.questTarget();
+    if (qtA && qtA.area === this.areaId && this.state === "play" && this.player) {
+      const camX = this.camera.x, camY = this.camera.y;
+      const sx = qtA.x - camX, sy = qtA.y - camY;
+      const off = sx < 60 || sy < 60 || sx > CFG.VIEW_W - 60 || sy > CFG.VIEW_H - 60;
+      if (off) {
+        const ang = Math.atan2(qtA.y - this.player.y, qtA.x - this.player.x);
+        const ex = CFG.VIEW_W / 2 + Math.cos(ang) * (CFG.VIEW_W / 2 - 46);
+        const ey = CFG.VIEW_H / 2 + Math.sin(ang) * (CFG.VIEW_H / 2 - 46);
+        const ax = Math.max(34, Math.min(CFG.VIEW_W - 34, ex));
+        const ay = Math.max(34, Math.min(CFG.VIEW_H - 34, ey));
+        const a = 0.5 + Math.sin(this.time * 4) * 0.3;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = `rgba(255,217,74,${a})`;
+        ctx.strokeStyle = "rgba(20,16,8,0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(12, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
   },
 
   sprites_safe(ctx, fn) { fn(); },

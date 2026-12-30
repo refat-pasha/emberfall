@@ -493,6 +493,37 @@ Game.enemies.push(wedged);
 frames(3);
 ok(!World.rectBlocked(Game.area, wedged.x - wedged.hw, wedged.y - wedged.hh, wedged.hw * 2, wedged.hh * 2, Game), "wedged enemy also popped free");
 
+section("quest guidance targets");
+Game.startNew();
+let qt = Game.questTarget();
+ok(qt && qt.area === "overworld" && Math.abs(qt.x - World.px(16)) < 1, "stage 0: marker on the Elder");
+Game.quest.stage = 1;
+qt = Game.questTarget();
+ok(qt.zone && qt.zone.x0 === 27 && qt.zone.x1 === 55, "stage 1: vermin grounds zone on the minimap");
+ok(qt.area === "overworld", "stage 1: zone in the overworld");
+Game.quest.stage = 2;
+qt = Game.questTarget();
+ok(Math.abs(qt.x - World.px(40)) < 1 && Math.abs(qt.y - World.px(7)) < 1, "stage 2: marker on the Deepwood key clearing");
+Game.quest.stage = 3;
+qt = Game.questTarget();
+ok(qt && qt.area === "cavern" && Math.abs(qt.x - World.px(35)) < 1, "stage 3: marker on the Stone Warden's arena");
+Game.flags.bossDead = true;
+Game.quest.stage = 3;
+qt = Game.questTarget();
+ok(qt === null || qt.area !== "cavern", "no boss marker once the Warden has fallen");
+Game.quest.stage = 4;
+qt = Game.questTarget();
+ok(Math.abs(qt.x - World.px(12)) < 1 && Math.abs(qt.y - World.px(32)) < 1, "stage 4: marker on the beacon");
+Game.quest.stage = 5;
+ok(Game.questTarget() === null, "freeplay: no nagging marker");
+// the guidance follows area: target in cavern shows while in cavern
+Game.flags.bossDead = false;
+Game.quest.stage = 3;
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+qt = Game.questTarget();
+ok(qt && qt.area === Game.areaId, "marker visible while standing in the boss's area");
+
 section("day/night cycle");
 Game.startNew();
 ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");

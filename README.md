@@ -147,7 +147,11 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - **Autosave**: a checkpoint every 45s of play — plus on pause, tab-blur, day change and every
   milestone — but never mid-boss-fight or mid-transition. Respawning always full-heals, so a
   wounded autosave can't cause a death loop. A teal `✦ autosaved` chip fades in when it happens
-- Minimap, boss HP bar, quest tracker, pause menu, typewriter dialogs
+- Minimap with **quest guidance**: a pulsing gold marker (and a zone highlight for hunt
+  objectives), a bobbing in-world marker at the goal, a screen-edge arrow when it's far
+  off, and a "Goal" chip when the objective lives in another area. Bosses get distinct
+  minimap markers (Maldrek: purple ring; Alpha Crawler: violet diamond)
+- Boss HP bar, quest tracker, pause menu, typewriter dialogs
 - Procedural chiptune music (3 tracks: overworld / cavern / boss) and ~25 synthesized sound effects — zero audio files
 
 ## Project layout
@@ -176,7 +180,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 206 game-logic assertions, no browser needed
+node tools/headless-test.js        # 215 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js
