@@ -453,6 +453,46 @@ while (Game.state === "dialog" && g4++ < 50) { frames(30); if (Game.dialog) Game
 frames(280); // the shard flies ~1100px across the hall at 430px/s
 ok(Game.player.hasShard, "ember shard auto-collected after the boss falls");
 
+section("anti-stuck collision");
+Game.startNew();
+const pBox = () => World.rectBlocked(Game.area, Game.player.x - Game.player.hw, Game.player.y - Game.player.hh, Game.player.hw * 2, Game.player.hh * 2, Game);
+// Regression (the screenshot bug): hug a bush on your RIGHT, then slide
+// vertically — the old y-check built its box with the wrong half-extent,
+// shifted 2px, so vertical moves snagged on the object you were touching.
+const bushTx = 26, bushTy = 30; // meadow bush
+const bushLeft = bushTx * 32;   // solid tile's left edge in px
+Game.player.x = bushLeft - Game.player.hw - 0.5; // right edge 0.5px from the bush
+Game.player.y = World.px(bushTy) - 40;
+const hugY0 = Game.player.y;
+press("KeyS"); frames(30); release("KeyS");
+ok(Game.player.y > hugY0 + 60, "sliding down past an object on your right no longer snags");
+ok(!pBox(), "player never ends up overlapping the bush");
+// And the mirror case: object on the LEFT, sliding down
+Game.player.x = bushLeft + 32 + Game.player.hw + 0.5; // left edge 0.5px right of bush's right edge
+Game.player.y = World.px(bushTy) - 40;
+const hugY1 = Game.player.y;
+press("KeyS"); frames(30); release("KeyS");
+ok(Game.player.y > hugY1 + 60, "sliding down past an object on your left works too");
+ok(!pBox(), "still no overlap (left-side hug)");
+// Wedge attempt: press into the bush from both sides — movement blocks
+// but the player is never trapped: they can always slide off along it
+Game.player.x = bushLeft + 16; // inside the bush on purpose
+Game.player.y = World.px(bushTy);
+ok(pBox(), "player teleported inside a solid registers as stuck");
+frames(3);
+ok(!pBox(), "anti-stuck resolver pops the hero out of the solid");
+// Old-save rescue: a save whose tile later became a prop still loads playable
+Game.save();
+const stuckSave = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+global.localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(Object.assign({}, stuckSave, { tx: bushTx, ty: bushTy })));
+Game.continueGame();
+ok(!pBox(), "loading a save parked inside a prop rescues the hero (spawn validation)");
+// enemies get the same safety
+const wedged = new Enemy("slime", bushLeft + 16, World.px(bushTy));
+Game.enemies.push(wedged);
+frames(3);
+ok(!World.rectBlocked(Game.area, wedged.x - wedged.hw, wedged.y - wedged.hh, wedged.hw * 2, wedged.hh * 2, Game), "wedged enemy also popped free");
+
 section("day/night cycle");
 Game.startNew();
 ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");

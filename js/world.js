@@ -369,10 +369,29 @@ const World = {
     }
     if (dy !== 0) {
       const ny = ent.y + dy;
-      const by = this.rectBlocked(area, ent.x - ent.hh, ny - ent.hh, ent.hw * 2, ent.hh * 2, game);
+      const by = this.rectBlocked(area, ent.x - ent.hw, ny - ent.hh, ent.hw * 2, ent.hh * 2, game);
       if (!by) ent.y = ny; else hitY = by;
     }
     return { hitX, hitY };
+  },
+
+  // Safety net: if an entity ever ends up inside a solid (an old save whose
+  // tile later became a prop, a future teleport bug, anything), find the
+  // nearest free spot and put it there. Nothing stays permanently stuck.
+  resolveStuck(area, ent, game) {
+    const free = (x, y) =>
+      x >= ent.hw && y >= ent.hh &&
+      !this.rectBlocked(area, x - ent.hw, y - ent.hh, ent.hw * 2, ent.hh * 2, game);
+    if (free(ent.x, ent.y)) return false;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+    for (const step of [2, 4, 8, 16, 24, 32]) {
+      for (const [dx, dy] of dirs) {
+        const nx = ent.x + dx * step, ny = ent.y + dy * step;
+        if (nx > area.w * this.T - ent.hw || ny > area.h * this.T) continue;
+        if (free(nx, ny)) { ent.x = nx; ent.y = ny; return true; }
+      }
+    }
+    return false;
   },
 
   bumpChar(area, hit) {

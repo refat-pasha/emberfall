@@ -283,7 +283,11 @@ const Game = {
       const e = entryName || Object.keys(this.area.entry)[0];
       spot = this.area.entry[e] || { tx: 14, ty: 30 };
     }
-    if (this.player) { this.player.x = World.px(spot.tx); this.player.y = World.px(spot.ty); }
+    if (this.player) {
+      this.player.x = World.px(spot.tx); this.player.y = World.px(spot.ty);
+      // an old save's tile may have become a prop in a newer build — pop free
+      World.resolveStuck(this.area, this.player, this);
+    }
     this.areaGraceT = 0.55; // no instant re-triggers right after spawning
     AudioSys.playMusic(this.area.music);
     this.save();
@@ -1127,6 +1131,13 @@ const Game = {
       e.update(dt, this);
     }
     this.enemies = this.enemies.filter((e) => !e.dead);
+
+    // anti-stuck safety: pop anything wedged inside a solid back out
+    if (World.resolveStuck(this.area, p, this)) {
+      this.particles.dust(p.x, p.y, 8);
+      this.toast("The Dusk loosens its grip.", "#9fb6ff");
+    }
+    for (const e of this.enemies) World.resolveStuck(this.area, e, this);
 
     // timed respawns keep the valley dangerous
     this.tickRespawns(dt);
