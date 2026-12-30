@@ -125,26 +125,6 @@ const Content = {
   TEMPER: { dmgPerTemper: 2, coins: 15, duskShards: 3 },
   ATTUNE: { valueBonus: 0.06, coins: 20, essence: 4 },
 
-  // ------------------------------------------------------------------
-  // CREST BRANCHES — one point per level, three repeatable tracks
-  // ------------------------------------------------------------------
-  CREST_BRANCHES: [
-    {
-      id: "blade", name: "Blade",
-      desc: "+4 attack damage\n(Blade crest)",
-      apply: (p) => { p.crest.blade++; },
-    },
-    {
-      id: "harvest", name: "Harvest",
-      desc: "+15% crop value\npotions heal +10\n(Harvest crest)",
-      apply: (p) => { p.crest.harvest++; },
-    },
-    {
-      id: "beacon", name: "Beacon",
-      desc: "+10% speed\n+15% beacon light\n(Beacon crest)",
-      apply: (p) => { p.crest.beacon++; },
-    },
-  ],
 
   // ------------------------------------------------------------------
   // SHRINE (BEACON) TIERS — light radius, growth & loot scale with tier
@@ -208,6 +188,5 @@ const Content = {
   if (!CFG.SWORDS[3]) CFG.SWORDS.push({ name: "Runesteel Edge", dmg: 25, blade: "#b8c4ff", hilt: "#3a3f6a", glow: "rgba(150,170,255,0.5)" });
   CFG.TEMPER = Content.TEMPER;
   CFG.ATTUNE = Content.ATTUNE;
-  CFG.CREST_BRANCHES = Content.CREST_BRANCHES;
   CFG.SHRINE_TIERS = Content.SHRINE_TIERS;
 })();

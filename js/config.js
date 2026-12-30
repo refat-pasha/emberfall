@@ -82,8 +82,14 @@ const CFG = {
 
   LEVEL: {
     xpFor: (lv) => Math.floor(42 * Math.pow(lv, 1.35)),  // XP needed to go from lv -> lv+1
-    bonusHp: 18,
-    bonusDmg: 2,
+    autoHp: 8,    // every level: +8 max HP (automatic, no choice screen)
+    autoHeal: 8,  // every level: patch up a little
+    autoDmg: 2,   // every level: +2 attack (tools upgrade further at the forge)
+  },
+  BOOTS: {
+    MAX: 4,        // Traveler's Boots stack up to 4
+    BONUS: 0.05,   // +5% move speed each
+    COST: 60,
   },
 
   SAVE_KEY: "emberfall_save_v1",

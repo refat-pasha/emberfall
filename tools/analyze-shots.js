@@ -22,7 +22,6 @@ const CHECKS = {
   "07-boss-confront.png": { name: "boss confrontation", minColors: 30, expect: ["dark", "purple"] },
   "08-boss-fight.png": { name: "boss fight", minColors: 40, expect: ["dark", "purple"] },
   "09-pause.png": { name: "pause", minColors: 25, expect: ["dark"] },
-  "10-levelup.png": { name: "level-up boons", minColors: 35, expect: ["dark"] },
   "11-vault.png": { name: "warden vault", minColors: 35, expect: ["dark", "purple"] },
 };
 

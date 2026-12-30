@@ -38,9 +38,8 @@ the engine at load time, so new content is data, not rewrites.
 
 ### Endless systems (no hard cap)
 
-- **Warden's Crest**: every level grants a point in Blade (+4 ATK), Harvest (+15% crop
-  value, +10 potion healing) or Beacon (+10% speed, +15% beacon light) — repeatable forever,
-  plus +8 max HP per level
+- **Automatic levels**: every level instantly grants +8 max HP and +2 damage — no choice
+  screens, no interruptions. All deeper upgrades are bought from Bram with coins & materials
 - **Dusk Shards** drop from Dusk vermin and bosses (the Alpha Crawler on the north road
   guarantees 3) — Bram's forge **Tempers** your blade +2 damage per application, infinitely
 - **Harvest Essence** flows from every harvest — **Beacon Attunements** grant +6% crop
@@ -139,7 +138,9 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - 3 enemy types with distinct AI (hopping slimes, lunging skeletons, ranged wisps) + a multi-attack boss with enrage phases and minion summons
 - **Timed respawns**: spawn points recycle their fallen monsters (~20–32s), with anti-pop-in spacing
 - XP, leveling, coins, potion looting, hidden chests, three sword tiers
-- **Bram's Forge** — a working shop: potions, weapon ladder, whetstones, heart tonic, seeds, plus the infinite **Temper** and **Attunement** tracks (keyboard + mouse)
+- **Bram's Forge** — the tool-maker: potions, the sword ladder (Iron → Runesteel), **Traveler's Boots**
+  (+5% speed each), heart tonic, seeds, plus the infinite **Temper** (Dusk Shards → +2 dmg) and
+  **Attunement** (Essence → +6% crop value) tracks (keyboard + mouse)
 - Quest chain with dialogs, a shrine that saves + heals, death/respawn, victory stats screen
 - **Autosave**: a checkpoint every 45s of play — plus on pause, tab-blur, day change and every
   milestone — but never mid-boss-fight or mid-transition. Respawning always full-heals, so a
@@ -173,7 +174,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 205 game-logic assertions, no browser needed
+node tools/headless-test.js        # 198 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js

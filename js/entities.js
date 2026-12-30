@@ -265,8 +265,7 @@ class Player {
     this.duskShards = 0;     // currency of the endless forge
     this.essence = 0;        // harvest essence
     this.heartBought = false; // heart tonic purchased
-    this.crest = { blade: 0, harvest: 0, beacon: 0 }; // Warden's Crest branches
-    this.pendingBoons = 0;  // queued crest choices
+    this.boots = 0;           // Traveler's Boots from Bram (+5% speed each, max 4)
     this.seeds = { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
     this.hasKey = false;
     this.hasShard = false;
@@ -285,18 +284,12 @@ class Player {
     return CFG.SWORDS[this.swordTier].dmg
       + this.whet * CFG.SHOP.WHET_BONUS
       + this.temper * CFG.TEMPER.dmgPerTemper
-      + this.crest.blade * 4;
+      + (this.level - 1) * CFG.LEVEL.autoDmg;
   }
-  get speedFactor() { return 1 + Math.min(0.4, this.crest.beacon * 0.10); }
+  get speedFactor() { return 1 + Math.min(0.2, this.boots * CFG.BOOTS.BONUS); }
   get speed() { return CFG.PLAYER.SPEED * this.speedFactor; }
-  get potionHeal() { return CFG.PLAYER.POTION_HEAL + this.crest.harvest * 10; }
-  get cropValueMult() { return 1 + this.crest.harvest * 0.15 + this.attune * CFG.ATTUNE.valueBonus; }
+  get cropValueMult() { return 1 + this.attune * CFG.ATTUNE.valueBonus; }
   get seedCount() { return this.seeds.dewleaf + this.seeds.ember + this.seeds.pump + this.seeds.sun; }
-
-  applyBoon(id) {
-    const b = CFG.CREST_BRANCHES.find((x) => x.id === id);
-    if (b) b.apply(this);
-  }
 
   heal(n, game) {
     const before = this.hp;
@@ -310,20 +303,16 @@ class Player {
   addXP(n, game) {
     this.xp += n;
     game.dmgNums.add(this.x, this.y - 36, "+" + n + " XP", "#b9a0ff");
-    let leveled = false;
     while (this.xp >= CFG.LEVEL.xpFor(this.level)) {
       this.xp -= CFG.LEVEL.xpFor(this.level);
       this.level++;
-      this.maxHp += 8;            // every crest level toughens the body
-      this.hp = Math.min(this.maxHp, this.hp + 8);
-      this.pendingBoons++;
-      leveled = true;
+      this.maxHp += CFG.LEVEL.autoHp;
+      this.hp = Math.min(this.maxHp, this.hp + CFG.LEVEL.autoHeal);
       game.particles.levelBurst(this.x, this.y);
       game.shake(4, 0.3);
       AudioSys.sfx.levelup();
-      game.toast(`Crest level ${this.level}! Choose a branch.`, "#ffe27a");
+      game.toast(`Level ${this.level}! +${CFG.LEVEL.autoHp} max HP, +${CFG.LEVEL.autoDmg} damage`, "#ffe27a");
     }
-    if (leveled && game.state === "play") game.openLevelUp();
   }
 
   takeDamage(n, game, srcX) {

@@ -16,7 +16,6 @@ const Game = {
   prologue: null, // { page, chars, blipT }
   shop: null,
   plant: null,
-  levelup: null,
   clock: { day: 1, t: 0.05 },
   _lastPhase: "day",
   dialog: null,
@@ -178,15 +177,18 @@ const Game = {
     p.swordTier = data.swordTier; p.hasKey = !!data.hasKey; p.hasShard = !!data.hasShard;
     p.whet = data.whet || 0;
     p.heartBought = !!data.heartBought;
-    // crest migration: old saves carried vit/str/swift boons
-    const crest = data.crest || { blade: data.str || 0, beacon: data.swift || 0, harvest: 0 };
-    if (data.vit && !data.crest) p.maxHp += data.vit * 25;
-    p.crest = { blade: crest.blade || 0, harvest: crest.harvest || 0, beacon: crest.beacon || 0 };
-    p.temper = data.temper || 0;
-    p.attune = data.attune || 0;
+    // migration: levels are automatic now, so old choice-based saves
+    // (boons, then crest branches) convert to forge upgrade tracks.
+    const crest = data.crest;
+    const bladeBonus = crest ? (crest.blade || 0) * 2 : (data.str || 0) * 2;   // -> tempers
+    const harvestBonus = crest ? (crest.harvest || 0) * 2 : 0;                 // -> attunements
+    const bootsBonus = crest ? (crest.beacon || 0) : (data.swift || 0);        // -> boots
+    if (!crest && data.vit) p.maxHp += data.vit * 25;
+    p.temper = (data.temper || 0) + bladeBonus;
+    p.attune = (data.attune || 0) + harvestBonus;
+    p.boots = Math.min(CFG.BOOTS.MAX, (data.boots || 0) + bootsBonus);
     p.duskShards = data.duskShards || 0;
     p.essence = data.essence || 0;
-    p.pendingBoons = data.pendingBoons || 0;
     p.seeds = data.seeds || { ember: 0, pump: 0, sun: 0 };
     this.clock = { day: data.clockDay || 1, t: data.clockT ?? 0.05 };
     for (const f of data.farm || []) {
@@ -225,10 +227,9 @@ const Game = {
       stage: this.quest.stage, slimeKills: this.quest.slimeKills,
       level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp,
       coins: p.coins, potions: p.potions,
-      crest: p.crest,
+      boots: p.boots,
       temper: p.temper, attune: p.attune,
       duskShards: p.duskShards, essence: p.essence,
-      pendingBoons: p.pendingBoons,
       seeds: p.seeds,
       clockDay: this.clock.day, clockT: this.clock.t,
       farm: (World.areas.overworld.farm || []).map((pl) => pl.crop ? { id: pl.id, type: pl.crop.type, daysLeft: pl.crop.daysLeft } : null).filter(Boolean),
@@ -556,15 +557,15 @@ const Game = {
       },
     },
     {
-      id: "whet", name: "Whetstone",
-      desc: "Ferra hones your edge. +2 damage. (up to 3)",
-      cost: CFG.SHOP.WHET_COST,
-      can: (g) => g.player.whet < CFG.SHOP.WHET_MAX,
-      denyText: "Your edge is as fine as she can make it.",
+      id: "boots", name: "Traveler's Boots",
+      desc: "+5% move speed each. Stack up to 4 pairs.",
+      cost: CFG.BOOTS.COST,
+      can: (g) => g.player.boots < CFG.BOOTS.MAX,
+      denyText: "No one has that many feet, traveler.",
       buy: (g) => {
-        g.player.whet++;
-        g.toast(`Blade honed \u2014 +${CFG.SHOP.WHET_BONUS} damage (${g.player.whet}/${CFG.SHOP.WHET_MAX})`, "#e8e2d0");
-        g.particles.sparks(g.player.x, g.player.y - 16, "#ffd94a", 8);
+        g.player.boots++;
+        g.toast(`Boots fitted (+${g.player.boots}/${CFG.BOOTS.MAX}) — +${Math.round(g.player.boots * CFG.BOOTS.BONUS * 100)}% speed!`, "#9fe0c8");
+        g.particles.burst(g.player.x, g.player.y - 16, "#9fe0c8", 8);
       },
     },
     {
@@ -920,45 +921,6 @@ const Game = {
     this.enemies = this.enemies.filter((e) => !e.nightSpawn || e.dead);
   },
 
-  // ------------------------------------------------ level-up boons
-  openLevelUp() {
-    this.levelup = { sel: 0, cards: null };
-    this.state = "levelup";
-    AudioSys.sfx.quest();
-  },
-
-  updateLevelUp(dt) {
-    if (!this.levelup) { this.state = "play"; return; }
-    const lu = this.levelup;
-    const boons = CFG.CREST_BRANCHES;
-    const n = boons.length;
-    if (Input.pressed("ArrowLeft", "KeyA")) { lu.sel = (lu.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
-    if (Input.pressed("ArrowRight", "KeyD")) { lu.sel = (lu.sel + 1) % n; AudioSys.sfx.dialog(); }
-    for (let i = 0; i < n; i++)
-      if (Input.pressed(`Digit${i + 1}`, `Numpad${i + 1}`)) { lu.sel = i; this.pickBoon(i); return; }
-    if (lu.cards && Input.mouse.clicked) {
-      for (let i = 0; i < lu.cards.length; i++) {
-        const c = lu.cards[i];
-        if (Input.mouse.x >= c.x && Input.mouse.x <= c.x + c.w && Input.mouse.y >= c.y && Input.mouse.y <= c.y + c.h) {
-          lu.sel = i; this.pickBoon(i); return;
-        }
-      }
-    }
-    if (Input.pressed("Enter", "KeyE", "Space")) this.pickBoon(lu.sel);
-  },
-
-  pickBoon(i) {
-    const b = CFG.CREST_BRANCHES[i];
-    this.player.applyBoon(b.id);
-    this.player.pendingBoons = Math.max(0, this.player.pendingBoons - 1);
-    AudioSys.sfx.levelup();
-    this.particles.levelBurst(this.player.x, this.player.y);
-    this.toast(`${b.name} \u2014 ${b.desc.replace("\n", " ")}`, "#ffe27a");
-    this.save();
-    if (this.player.pendingBoons > 0) { this.levelup = { sel: 0, cards: null }; return; }
-    this.levelup = null;
-    this.state = "play";
-  },
 
   // ------------------------------------------------ farming
   plantSeed(plot) {
@@ -1064,7 +1026,6 @@ const Game = {
       case "prologue": this.updatePrologue(dt); break;
       case "shop": this.updateShop(dt); break;
       case "plant": this.updatePlant(dt); break;
-      case "levelup": this.updateLevelUp(dt); break;
     }
 
     // fade transitions
@@ -1149,7 +1110,7 @@ const Game = {
     if (Input.pressed("KeyQ")) {
       if (p.potions > 0 && p.hp < p.maxHp) {
         p.potions--;
-        p.heal(p.potionHeal, this);
+        p.heal(CFG.PLAYER.POTION_HEAL, this);
         AudioSys.sfx.potion();
       } else if (p.potions > 0) this.toast("HP is already full.", "#cfc6b0");
       else this.toast("No potions left.", "#cfc6b0");
@@ -1258,7 +1219,6 @@ const Game = {
     if (this.state === "pause") UI.pause(ctx, this);
     if (this.state === "shop") UI.shop(ctx, this);
     if (this.state === "plant") UI.plantMenu(ctx, this);
-    if (this.state === "levelup") UI.levelup(ctx, this);
     if (this.state === "gameover") UI.gameOver(ctx, this);
 
     // fade

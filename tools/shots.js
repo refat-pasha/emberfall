@@ -85,16 +85,6 @@ const fs = require("fs");
   await page.evaluate(() => { Game.clock.t = 0.1; Game._lastPhase = "day"; });
   await page.waitForTimeout(300);
 
-  // Level-up boon choice
-  await page.evaluate(() => {
-    Game.player.xp = CFG.LEVEL.xpFor(Game.player.level) - 2;
-    Game.player.addXP(10, Game);
-  });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: "shots/10-levelup.png" });
-  await page.keyboard.press("Digit2");
-  await page.waitForTimeout(300);
-
   // Meadow combat vs slime
   await page.evaluate(() => {
     const s = Game.enemies.find((e) => e.type === "slime");

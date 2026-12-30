@@ -322,26 +322,26 @@ ok(Game.player.coins === 155, "cannot buy iron sword twice");
 // item 2: whetstone
 press("ArrowDown"); frames(1); release("ArrowDown");
 press("Enter"); frames(1); release("Enter");
-ok(Game.player.whet === 1 && Game.player.dmg === dmg0 + 6, "whetstone: +2 damage");
+ok(Game.player.boots === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * (1 + CFG.BOOTS.BONUS)) < 0.01, "Traveler's Boots: +5% speed");
 // item 3: heart tonic
 press("ArrowDown"); frames(1); release("ArrowDown");
 press("Enter"); frames(1); release("Enter");
 ok(Game.player.heartBought === true && Game.player.maxHp === 120 && Game.player.hp === 120, "heart tonic: +20 max HP, full heal");
 // broke: no purchase
 Game.player.coins = 0;
-press("ArrowUp"); frames(1); release("ArrowUp"); // back to whetstone
+press("ArrowUp"); frames(1); release("ArrowUp"); // back to boots
 press("Enter"); frames(1); release("Enter");
-ok(Game.player.whet === 1, "cannot buy without coins");
+ok(Game.player.boots === 1, "cannot buy without coins");
 // leave
 press("Escape"); frames(1); release("Escape");
 ok(Game.state === "play" && !Game.shop, "shop closes with Esc");
 // persistence
 Game.save();
 const svShop = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
-ok(svShop.whet === 1 && svShop.heartBought === true && svShop.swordTier === 1, "shop upgrades persist in save");
+ok(svShop.boots === 1 && svShop.heartBought === true && svShop.swordTier === 1, "shop upgrades persist in save");
 Game.continueGame();
-ok(Game.player.whet === 1 && Game.player.swordTier === 1 && Game.player.heartBought === true, "continue restores shop upgrades");
-ok(Game.player.dmg === 14 + 2, "restored damage math correct (14 iron + 2 whet)");
+ok(Game.player.boots === 1 && Game.player.swordTier === 1 && Game.player.heartBought === true, "continue restores shop upgrades");
+ok(Game.player.dmg === 14, "restored damage math correct (14 iron, no choice bonuses)");
 // ember sword chest still upgrades beyond shop iron sword
 Game.enterArea("overworld", "start");
 const emberChest = Game.area.chests.find((c) => `${c.tx}_${c.ty}` === "11_4");
@@ -524,42 +524,31 @@ sh3.act();
 ok(Game.clock.day === dayBeforeSleep + 1 && Game.clock.t < 0.1, "sleeping skips to next morning");
 ok(Game.player.hp === Game.player.maxHp, "sleep heals to full");
 
-section("Warden's Crest branches");
+section("automatic level-ups");
 Game.startNew();
 ok(Game.player.hp === Content.START.hp && Game.player.maxHp === 100, "Ch.1 start: bruised at 88/100 HP");
 ok(Game.player.seeds.dewleaf === 2, "Mira's starter Dewleaf seeds granted");
-ok(Game.player.duskShards === 0 && Game.player.essence === 0, "starts with no Dusk Shards or Essence");
 const lv0 = Game.player.level;
 const baseDmg = Game.player.dmg;
 Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
 ok(Game.player.level === lv0 + 1, "level gained");
-ok(Game.state === "levelup", "crest choice opens on level up");
-ok(Game.player.pendingBoons === 1, "crest point pending");
-ok(Game.player.maxHp === 108, "every crest level toughens the body (+8 max HP)");
-press("Digit1"); frames(1); release("Digit1");
-ok(Game.player.crest.blade === 1 && Game.player.dmg === baseDmg + 4, "Blade branch: +4 damage");
-ok(Game.state === "play" && Game.player.pendingBoons === 0, "back to play after choosing");
-// Harvest branch: crop value + potion healing
+ok(Game.state === "play", "no choice screen: leveling stays in play");
+ok(Game.player.maxHp === 108, "every level: +8 max HP automatically");
+ok(Game.player.dmg === baseDmg + CFG.LEVEL.autoDmg, "every level: +2 damage automatically");
+// second level stacks the same way
 Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
-press("Digit2"); frames(1); release("Digit2");
-ok(Game.player.crest.harvest === 1, "Harvest branch taken");
-ok(Math.abs(Game.player.cropValueMult - 1.15) < 0.001, "Harvest: +15% crop value");
-ok(Game.player.potionHeal === CFG.PLAYER.POTION_HEAL + 10, "Harvest: potions heal +10");
-// Beacon branch: speed + light
-Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
-press("Digit3"); frames(1); release("Digit3");
-ok(Game.player.crest.beacon === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * 1.1) < 0.01, "Beacon branch: +10% speed");
-// persistence
+ok(Game.player.level === lv0 + 2 && Game.player.maxHp === 116 && Game.player.dmg === baseDmg + 2 * CFG.LEVEL.autoDmg, "levels stack automatically");
+// persistence through save/load
 Game.save();
 Game.continueGame();
-ok(Game.player.crest.blade === 1 && Game.player.crest.harvest === 1 && Game.player.crest.beacon === 1, "crest branches persist through save/load");
+ok(Game.player.level === lv0 + 2 && Game.player.dmg === baseDmg + 2 * CFG.LEVEL.autoDmg, "levels persist through save/load");
+
 
 section("beacon lattice: content registry");
 ok(Content.LEVELS.length >= 6, "levels registry holds the chapter list (got " + Content.LEVELS.length + ")");
 ok(Content.LEVELS.every((l) => l.door && l.hazard && l.crop && l.material && l.npc && l.boss), "every level record follows the 5-piece template");
 ok(Content.LEVELS.some((l) => l.status === "template"), "plug-in template record present for future chapters");
 ok(Content.GEAR_TIERS.length >= 5, "gear tier ladder (wood..dawnforged) registered");
-ok(Content.CREST_BRANCHES.length === 3, "three crest branches registered");
 ok(CFG.SWORDS.length >= 4 && CFG.SWORDS[3].name === "Runesteel Edge", "runesteel tier wired into the gear ladder");
 ok(CFG.CROPS.dewleaf && CFG.CROPS.dewleaf.days === 1, "Dewleaf starter crop registered");
 
