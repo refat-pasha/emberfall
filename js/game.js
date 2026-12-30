@@ -398,6 +398,19 @@ const Game = {
     return "The Dimming Crossroads";
   },
 
+  // Have we arrived? Hints fade out once the hero reaches the objective —
+  // no floating diamonds over the NPC you're already talking to.
+  questTargetNear(qt) {
+    if (!qt) return false;
+    const p = this.player;
+    if (!p) return false;
+    if (qt.zone) {
+      const tx = World.tileOf(p.x), ty = World.tileOf(p.y);
+      return tx >= qt.zone.x0 && tx <= qt.zone.x1 && ty >= qt.zone.y0 && ty <= qt.zone.y1;
+    }
+    return Math.hypot(qt.x - p.x, qt.y - p.y) < 140;
+  },
+
   // Where the current objective lives — feeds the minimap marker,
   // the in-world bobbing marker and the screen-edge arrow.
   questTarget() {
@@ -1367,9 +1380,9 @@ const Game = {
     draws.sort((a, b) => a.y - b.y);
     for (const d of draws) d.fn();
 
-    // quest marker bobbing at the current objective
+    // quest marker bobbing at the current objective (until you arrive)
     const qtM = this.questTarget();
-    if (qtM && qtM.area === this.areaId) Sprites.questMarker(ctx, qtM.x, qtM.y, t);
+    if (qtM && qtM.area === this.areaId && !this.questTargetNear(qtM)) Sprites.questMarker(ctx, qtM.x, qtM.y, t);
 
     // projectiles
     for (const pr of this.projectiles)
@@ -1422,7 +1435,7 @@ const Game = {
 
     // screen-edge arrow pointing at a distant quest target
     const qtA = this.questTarget();
-    if (qtA && qtA.area === this.areaId && this.state === "play" && this.player) {
+    if (qtA && qtA.area === this.areaId && this.state === "play" && this.player && !this.questTargetNear(qtA)) {
       const camX = this.camera.x, camY = this.camera.y;
       const sx = qtA.x - camX, sy = qtA.y - camY;
       const off = sx < 60 || sy < 60 || sx > CFG.VIEW_W - 60 || sy > CFG.VIEW_H - 60;

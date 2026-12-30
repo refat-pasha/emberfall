@@ -524,6 +524,36 @@ Game.enterArea("cavern", "fromOverworld");
 qt = Game.questTarget();
 ok(qt && qt.area === Game.areaId, "marker visible while standing in the boss's area");
 
+section("hints vanish on arrival");
+Game.startNew();
+// stage 0: far from the Elder -> hints show; next to him -> suppressed
+Game.player.x = World.px(2); Game.player.y = World.px(45);
+let tg0 = Game.questTarget();
+ok(Game.questTargetNear(tg0) === false, "far from the Elder: hints still showing");
+Game.player.x = World.px(16); Game.player.y = World.px(31); // stand on the Elder
+ok(Game.questTargetNear(Game.questTarget()) === true, "standing at the Elder: hints suppressed");
+// stage 1: hunt zone — inside the meadow suppresses the zone hints
+Game.setStage(1);
+Game.player.x = World.px(2); Game.player.y = World.px(45);
+ok(Game.questTargetNear(Game.questTarget()) === false, "in the village: vermin-zone hints showing");
+Game.player.x = World.px(38); Game.player.y = World.px(32); // meadow heart
+ok(Game.questTargetNear(Game.questTarget()) === true, "inside the meadow: zone hints suppressed");
+// stage 2: at the key clearing the diamond disappears
+Game.setStage(2);
+Game.player.x = World.px(40); Game.player.y = World.px(8);
+ok(Game.questTargetNear(Game.questTarget()) === true, "at the key clearing: hints suppressed");
+Game.player.x = World.px(14); Game.player.y = World.px(30);
+ok(Game.questTargetNear(Game.questTarget()) === false, "back in the village: hints return");
+// stage 3: standing in the arena counts as arrived
+Game.setStage(3);
+Game.flags.bossDead = false;
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+Game.player.x = World.px(35); Game.player.y = World.px(9);
+ok(Game.questTargetNear(Game.questTarget()) === true, "in the arena: hints suppressed");
+Game.player.x = World.px(8); Game.player.y = World.px(30);
+ok(Game.questTargetNear(Game.questTarget()) === false, "at the cavern entrance: hints return");
+
 section("day/night cycle");
 Game.startNew();
 ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");

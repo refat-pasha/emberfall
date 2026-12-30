@@ -276,9 +276,10 @@ const UI = {
     const sx = mw / area.w / CFG.TILE, sy = mh / area.h / CFG.TILE;
     const pulse = 0.5 + Math.sin((t || 0) * 4) * 0.5;
 
-    // quest zone highlight (e.g. the vermin grounds)
+    // quest zone highlight (e.g. the vermin grounds) — hidden once you're inside it
     const qt = game.questTarget();
-    if (qt && qt.area === game.areaId && qt.zone) {
+    const arrived = game.questTargetNear(qt);
+    if (qt && qt.area === game.areaId && qt.zone && !arrived) {
       ctx.fillStyle = `rgba(255,217,74,${0.10 + pulse * 0.10})`;
       ctx.fillRect(mx + qt.zone.x0 * 32 * sx, my + qt.zone.y0 * 32 * sy,
         (qt.zone.x1 - qt.zone.x0) * 32 * sx, (qt.zone.y1 - qt.zone.y0) * 32 * sy);
@@ -320,8 +321,8 @@ const UI = {
       ctx.fillRect(mx + World.px(c.tx) * sx - 1.5, my + World.px(c.ty) * sy - 1.5, 3, 3);
     }
 
-    // quest target: pulsing gold diamond + ring
-    if (qt && qt.area === game.areaId) {
+    // quest target: pulsing gold diamond + ring (hidden once you arrive)
+    if (qt && qt.area === game.areaId && !arrived) {
       const qx = mx + qt.x * sx, qy = my + qt.y * sy;
       ctx.strokeStyle = `rgba(255,217,74,${0.55 + pulse * 0.45})`;
       ctx.lineWidth = 1.5;
@@ -339,7 +340,7 @@ const UI = {
     ctx.strokeRect(mx + game.player.x * sx - 2.5, my + game.player.y * sy - 2.5, 5, 5);
 
     // goal lives in another area: a chip pointing the way
-    if (qt && qt.area !== game.areaId) {
+    if (qt && qt.area !== game.areaId && !arrived) {
       const label = `\u27a2 Goal: ${qt.area === "cavern" ? "Ember Cavern" : "the village"}`;
       ctx.font = `bold 13px ${this.font}`;
       const tw = ctx.measureText(label).width + 18;
