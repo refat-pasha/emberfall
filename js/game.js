@@ -47,6 +47,7 @@ const Game = {
     }
     this.player = new Player(World.px(14), World.px(30));
     this.player.dir = "down";
+    this.player.seeds.dewleaf = 2; // Mira's starter gift: Dewleaf
     this.quest = { stage: 0, slimeKills: 0 };
     this.stats = { kills: 0, deaths: 0, coinsEarned: 0, time: 0 };
     this.clock = { day: 1, t: 0.05 };
@@ -67,7 +68,7 @@ const Game = {
       this.startPrologue();
     } else {
       this.state = "play";
-      this.setBanner("EMBERFALL", "Eldergrove Village", "#ffd88a");
+      this.setBanner("CHAPTER ONE", "The Dimming Crossroads · Day 1", "#ffd88a");
     }
   },
 
@@ -108,6 +109,15 @@ const Game = {
         "You came down the north road this morning",
         "with a sword, a roll in your step,",
         "and no idea what you are walking into.",
+      ],
+    },
+    {
+      title: "V. The Lattice",
+      lines: [
+        "This valley was never alone. The old kingdom strung beacons",
+        "across the land — the Wardstone Lattice — to hold back the Dusk.",
+        "Every beacon you relight peels the fog further back,",
+        "waking another road, another ruin, another door.",
       ],
     },
   ],
@@ -167,7 +177,14 @@ const Game = {
     p.swordTier = data.swordTier; p.hasKey = !!data.hasKey; p.hasShard = !!data.hasShard;
     p.whet = data.whet || 0;
     p.heartBought = !!data.heartBought;
-    p.vit = data.vit || 0; p.str = data.str || 0; p.swift = data.swift || 0;
+    // crest migration: old saves carried vit/str/swift boons
+    const crest = data.crest || { blade: data.str || 0, beacon: data.swift || 0, harvest: 0 };
+    if (data.vit && !data.crest) p.maxHp += data.vit * 25;
+    p.crest = { blade: crest.blade || 0, harvest: crest.harvest || 0, beacon: crest.beacon || 0 };
+    p.temper = data.temper || 0;
+    p.attune = data.attune || 0;
+    p.duskShards = data.duskShards || 0;
+    p.essence = data.essence || 0;
     p.pendingBoons = data.pendingBoons || 0;
     p.seeds = data.seeds || { ember: 0, pump: 0, sun: 0 };
     this.clock = { day: data.clockDay || 1, t: data.clockT ?? 0.05 };
@@ -186,6 +203,14 @@ const Game = {
     this.setBanner("JOURNEY RESUMED", this.area.name, "#7af2dc");
   },
 
+  startFreeplay() {
+    this.quest.stage = 5;
+    this.state = "play";
+    this.setBanner("ROADS BEYOND", "The lattice stirs — keep farming, keep forging", "#7af2dc");
+    this.toast("Freeplay: Dusk Shards now drop more often. The valley is yours.", "#b89aff");
+    this.save();
+  },
+
   toTitle() {
     this.state = "title";
     this.fade = 0; this.fadeDir = 0;
@@ -199,7 +224,9 @@ const Game = {
       stage: this.quest.stage, slimeKills: this.quest.slimeKills,
       level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp,
       coins: p.coins, potions: p.potions,
-      vit: p.vit, str: p.str, swift: p.swift,
+      crest: p.crest,
+      temper: p.temper, attune: p.attune,
+      duskShards: p.duskShards, essence: p.essence,
       pendingBoons: p.pendingBoons,
       seeds: p.seeds,
       clockDay: this.clock.day, clockT: this.clock.t,
@@ -264,6 +291,8 @@ const Game = {
 
   clampCam(v, max) { return Math.max(0, Math.min(max, v)); },
 
+  T_HACK() { return 32; }, // tile size (kept numeric for lighting math)
+
   // ------------------------------------------------ timed respawns
   scheduleRespawn(enemy) {
     this.pendingRespawns.push({
@@ -314,22 +343,44 @@ const Game = {
   setStage(n) {
     this.quest.stage = n;
     AudioSys.sfx.quest();
-    if (n === 1) this.setBanner("NEW QUEST", "Slay slimes in the east meadow (0/5)");
+    if (n === 1) this.setBanner("CHAPTER ONE", "Slay 5 Dusk vermin — meadow & north road");
     else if (n === 2) this.setBanner("QUEST UPDATED", "Find the Iron Key in Deepwood, to the north");
     else if (n === 3) this.setBanner("QUEST UPDATED", "Open Ember Cavern in the east and defeat its warden");
-    else if (n === 4) this.setBanner("QUEST UPDATED", "Return the Ember Shard to the shrine");
+    else if (n === 4) this.setBanner("QUEST UPDATED", "Return the Ember Shard to the beacon");
     this.save();
   },
 
   questText() {
+    const ch = "Ch.1 ";
     switch (this.quest.stage) {
-      case 0: return "Quest: Talk to Elder Rowan (village)";
-      case 1: return `Quest: Slay slimes (${Math.min(5, this.quest.slimeKills)}/5)`;
-      case 2: return "Quest: Iron Key \u2014 Deepwood, north";
-      case 3: return "Quest: Defeat the Stone Warden";
-      case 4: return "Quest: Shard \u2192 village shrine";
+      case 0: return ch + "Talk to Elder Rowan (beacon)";
+      case 1: return ch + `Slay Dusk vermin (${Math.min(5, this.quest.slimeKills)}/5)`;
+      case 2: return ch + "Iron Key \u2014 Deepwood, north";
+      case 3: return ch + "Defeat the Stone Warden";
+      case 4: return ch + "Shard \u2192 the beacon";
+      case 5: return "Roads Beyond \u2014 the lattice stirs (freeplay)";
     }
     return "";
+  },
+
+  chapterName() {
+    if (this.quest.stage >= 5) return "Roads Beyond";
+    const lv = Content.LEVELS.find((l) => l.status === "live" || l.status === "live-partial");
+    return "The Dimming Crossroads";
+  },
+
+  // The beacon's tier is derived from story progress — no extra state to save.
+  shrineTier() {
+    if (this.quest.stage >= 5) return 5;
+    if (this.flags.bossDead) return 4;
+    if (this.quest.stage >= 3) return 3;
+    if (this.quest.stage >= 1) return 2;
+    return 1;
+  },
+
+  shrineRadius() {
+    const tier = Math.min(Content.SHRINE_TIERS.length, this.shrineTier());
+    return Content.SHRINE_TIERS[tier - 1].radius;
   },
 
   showDialog(name, lines, onDone) {
@@ -536,6 +587,44 @@ const Game = {
         g.toast(`+${CFG.SHOP.SEEDS_PER_PURCHASE} Sunflower seeds.`, "#9fe86a");
       },
     },
+    {
+      id: "runesteel", name: "Runesteel Edge",
+      desc: "Blue-forged steel. +6 over the Ember Sword.",
+      cost: 120,
+      can: (g) => g.player.swordTier < 3,
+      denyText: "You already carry runesteel \u2014 or better.",
+      buy: (g) => {
+        g.player.swordTier = 3;
+        g.toast("Runesteel Edge equipped!", "#b8c4ff");
+        g.particles.sparks(g.player.x, g.player.y - 16, "#b8c4ff", 12);
+      },
+    },
+    {
+      id: "temper", name: "Temper Blade (+N)",
+      desc: `+2 damage, forever. Needs 3 Dusk Shards + ${CFG.TEMPER.coins}c.`,
+      cost: CFG.TEMPER.coins,
+      extra: { can: (g) => g.player.duskShards >= CFG.TEMPER.duskShards, msg: "Needs 3 Dusk Shards \u2014 the Dusk vermin carry them." },
+      can: (g) => true,
+      buy: (g) => {
+        g.player.duskShards -= CFG.TEMPER.duskShards;
+        g.player.temper++;
+        g.toast(`Blade tempered +${g.player.temper} \u2014 +${g.player.temper * CFG.TEMPER.dmgPerTemper} damage so far. No cap.`, "#b89aff");
+        g.particles.sparks(g.player.x, g.player.y - 16, "#b89aff", 10);
+      },
+    },
+    {
+      id: "attune", name: "Beacon Attunement",
+      desc: `+6% crop value, forever. Needs 4 Essence + ${CFG.ATTUNE.coins}c.`,
+      cost: CFG.ATTUNE.coins,
+      extra: { can: (g) => g.player.essence >= CFG.ATTUNE.essence, msg: "Needs 4 Harvest Essence \u2014 harvest crops to gather it." },
+      can: (g) => true,
+      buy: (g) => {
+        g.player.essence -= CFG.ATTUNE.essence;
+        g.player.attune++;
+        g.toast(`Beacon attuned +${g.player.attune} \u2014 crops yield +${Math.round(g.player.cropValueMult * 100 - 100)}%.`, "#7af2dc");
+        g.particles.burst(g.player.x, g.player.y - 16, "#7af2dc", 10);
+      },
+    },
   ],
 
   openShop() {
@@ -556,6 +645,11 @@ const Game = {
     if (p.coins < item.cost) {
       AudioSys.sfx.deny();
       this.toast("Not enough coins, traveler.", "#cfc6b0");
+      return;
+    }
+    if (item.extra && !item.extra.can(this)) {
+      AudioSys.sfx.deny();
+      this.toast(item.extra.msg || "You're missing something.", "#cfc6b0");
       return;
     }
     p.coins -= item.cost;
@@ -591,7 +685,7 @@ const Game = {
   // ------------------------------------------------ NPC dialog
   talkTo(npc) {
     if (npc.id === "smith") {
-      this.openShop();
+      this.openShop(); // Bram's forge
       return;
     }
     if (npc.id === "mira") {
@@ -666,7 +760,7 @@ const Game = {
         this.shake(8, 0.5);
         this.showDialog("MALDREK", [
           "So. Another small flame comes to gutter out in my dark.",
-          "The shard stays, little hero. It is all that keeps these old bones standing.",
+          "The shard stays, little hero. It is all that keeps these old bones standing — the fracture taught me that much.",
           "Rowan still sends children to do his dying, then. Come. Let us end the watch.",
         ], () => this.startBossFight());
       } else {
@@ -713,8 +807,8 @@ const Game = {
     // the warden's dying words — he was the valley's guardian once
     this.showDialog("MALDREK", [
       "...little flame. You burn warmer than I remember fire.",
-      "I only wished to keep it safe. It hollowed me instead. Take it home.",
-      "Tell Rowan... the watch is over. He will know what it means.",
+      "I only wished to keep it safe. It hollowed me instead. Take it home — relight the beacon.",
+      "And listen... the Lattice did not break by accident. Something below learned to sing in our crystal's voice. Wake the other lights... carefully.",
     ]);
   },
 
@@ -805,7 +899,7 @@ const Game = {
   updateLevelUp(dt) {
     if (!this.levelup) { this.state = "play"; return; }
     const lu = this.levelup;
-    const boons = CFG.BOONS;
+    const boons = CFG.CREST_BRANCHES;
     const n = boons.length;
     if (Input.pressed("ArrowLeft", "KeyA")) { lu.sel = (lu.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
     if (Input.pressed("ArrowRight", "KeyD")) { lu.sel = (lu.sel + 1) % n; AudioSys.sfx.dialog(); }
@@ -823,7 +917,7 @@ const Game = {
   },
 
   pickBoon(i) {
-    const b = CFG.BOONS[i];
+    const b = CFG.CREST_BRANCHES[i];
     this.player.applyBoon(b.id);
     this.player.pendingBoons = Math.max(0, this.player.pendingBoons - 1);
     AudioSys.sfx.levelup();
@@ -879,11 +973,14 @@ const Game = {
   harvest(plot) {
     const crop = CFG.CROPS[plot.crop.type];
     const cx = World.px(plot.tx), cy = World.px(plot.ty);
-    this.player.coins += crop.value;
-    this.stats.coinsEarned += crop.value;
+    const value = Math.round(crop.value * this.player.cropValueMult);
+    this.player.coins += value;
+    this.stats.coinsEarned += value;
+    this.player.essence += 1; // Harvest Essence feeds the endless tracks
     AudioSys.sfx.coin();
     AudioSys.sfx.heart();
-    this.dmgNums.add(cx, cy - 20, "+" + crop.value, "#ffd94a");
+    this.dmgNums.add(cx, cy - 20, "+" + value, "#ffd94a");
+    this.dmgNums.add(cx + 14, cy - 34, "+1 essence", "#9fe86a");
     this.particles.burst(cx, cy - 8, "#9fe86a", 12, 90);
     if (Math.random() < crop.heartChance) {
       const hp = new Pickup("heart", cx + 10, cy);
@@ -1011,7 +1108,7 @@ const Game = {
     if (Input.pressed("KeyQ")) {
       if (p.potions > 0 && p.hp < p.maxHp) {
         p.potions--;
-        p.heal(CFG.PLAYER.POTION_HEAL, this);
+        p.heal(p.potionHeal, this);
         AudioSys.sfx.potion();
       } else if (p.potions > 0) this.toast("HP is already full.", "#cfc6b0");
       else this.toast("No potions left.", "#cfc6b0");
@@ -1314,9 +1411,10 @@ const Game = {
     if (this.player) light(this.player.x, this.player.y - 10, 285, false);
     // cavern torches
     for (const tor of this.area.torches) light(World.px(tor.tx), World.px(tor.ty) + 10, 160, true);
-    // overworld at night: house windows + shrine
+    // overworld at night: house windows + shrine (radius grows with beacon tier)
     if (this.areaId === "overworld") {
       for (const nl of this.area.nightLights) light(nl.x, nl.y, 120, false);
+      if (this.area.shrine) light(World.px(this.area.shrine.tx), this.area.shrine.ty * this.T_HACK() + 16, this.shrineRadius(), true);
     }
     for (const pr of this.projectiles) if (pr.kind === "bolt") light(pr.x, pr.y, 70, true);
     for (const pk of this.pickups) if (pk.type === "shard") light(pk.x, pk.y, 120, true);

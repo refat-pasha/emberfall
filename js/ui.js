@@ -46,7 +46,7 @@ const UI = {
     const p = game.player;
 
     // --- HP / level panel (top-left) ---
-    const ph = p.hasShard ? 100 : 80;
+    const ph = p.hasShard ? 114 : 94;
     this.panel(ctx, 12, 12, 232, ph);
     ctx.textAlign = "left";
     // level badge
@@ -122,16 +122,27 @@ const UI = {
       ctx.font = `12px ${this.font}`;
       ctx.fillText("Key", 194, iy + 9);
     }
-    // ATK / SPD stat row (high contrast)
+    // ATK / SPD + resource stat rows (high contrast)
     ctx.font = `bold 12px ${this.font}`;
     const statY = iy + 24;
     ctx.fillStyle = "#cfc6b0";
     ctx.fillText(`ATK ${p.dmg}`, 72, statY);
     ctx.fillStyle = "#9fe0c8";
-    ctx.fillText(`SPD ${Math.round(p.speed)}`, 130, statY);
+    ctx.fillText(`SPD ${Math.round(p.speed)}`, 134, statY);
+    ctx.fillStyle = "#7af2dc";
+    ctx.fillText(`★${game.shrineTier()}`, 200, statY);
+    const resY = statY + 14;
+    ctx.fillStyle = "#b89aff";
+    ctx.fillText(`Dusk ${p.duskShards}`, 72, resY);
+    ctx.fillStyle = "#9fe86a";
+    ctx.fillText(`Ess ${p.essence}`, 142, resY);
     if (p.seedCount > 0) {
-      ctx.fillStyle = "#9fe86a";
-      ctx.fillText(`seeds ${p.seedCount}`, 190, statY);
+      ctx.fillStyle = "#8a8272";
+      ctx.fillText(`seeds ${p.seedCount}`, 200, resY);
+    }
+    if (p.temper > 0) {
+      ctx.fillStyle = "#b89aff";
+      ctx.fillText(`+${p.temper}`, 252, statY);
     }
     if (p.hasShard) {
       ctx.fillStyle = "#ffb050";
@@ -320,7 +331,7 @@ const UI = {
     ctx.fillStyle = "rgba(8,6,12,0.68)";
     ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
 
-    const w = 540, h = 560;
+    const w = 540, h = 560; // 10 rows: 60 header + 10x48 = 540 + footer
     const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
     this.panel(ctx, x, y, w, h, { accent: "#ffcf6a" });
 
@@ -328,10 +339,10 @@ const UI = {
     ctx.textAlign = "left";
     ctx.font = `bold 22px ${this.font}`;
     ctx.fillStyle = "#ffe9b0";
-    ctx.fillText("FERRA'S FORGE", x + 22, y + 32);
+    ctx.fillText("BRAM'S FORGE", x + 22, y + 32);
     ctx.font = `italic 12px ${this.font}`;
     ctx.fillStyle = "#8a8272";
-    ctx.fillText("“Coin sharpens steel, traveler. What'll it be?”", x + 22, y + 50);
+    ctx.fillText("“Coin sharpens steel, and Dusk shards temper it. What'll it be?”", x + 22, y + 50);
 
     // coin purse (top-right)
     const p = game.player;
@@ -348,40 +359,41 @@ const UI = {
     ctx.fillStyle = "#8a8272";
     ctx.fillText("your coin", x + w - 100, y + 48);
 
-    // items (7 rows, compact)
+    // items (compact rows — the catalogue grows with every chapter)
     const rows = [];
     const items = game.SHOP_ITEMS;
-    let ry = y + 64;
+    const stride = 48, rowH = 44;
+    let ry = y + 60;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const selected = game.shop.sel === i;
       ctx.fillStyle = selected ? "rgba(255,207,106,0.09)" : "rgba(255,255,255,0.02)";
-      ctx.fillRect(x + 16, ry, w - 32, 54);
+      ctx.fillRect(x + 14, ry, w - 28, rowH);
       if (selected) {
         ctx.strokeStyle = "#ffcf6a";
         ctx.lineWidth = 2;
-        ctx.strokeRect(x + 16.5, ry + 0.5, w - 33, 53);
+        ctx.strokeRect(x + 14.5, ry + 0.5, w - 29, rowH - 1);
       }
-      rows.push({ x: x + 16, y: ry, w: w - 32, h: 54 });
+      rows.push({ x: x + 14, y: ry, w: w - 28, h: rowH });
 
-      this.shopIcon(ctx, it.id, x + 32, ry + 27, game);
+      this.shopIcon(ctx, it.id, x + 28, ry + 22, game);
 
       ctx.textAlign = "left";
-      ctx.font = `bold 14px ${this.font}`;
+      ctx.font = `bold 13px ${this.font}`;
       ctx.fillStyle = selected ? "#ffe9b0" : "#e8e0cc";
-      ctx.fillText(it.name, x + 58, ry + 21);
-      ctx.font = `12px ${this.font}`;
+      ctx.fillText(it.name, x + 52, ry + 18);
+      ctx.font = `11px ${this.font}`;
       ctx.fillStyle = "#8a8272";
-      ctx.fillText(it.desc, x + 58, ry + 39);
+      ctx.fillText(it.desc, x + 52, ry + 34);
 
       const owned = !it.can(game);
       ctx.textAlign = "right";
-      ctx.font = `bold 14px ${this.font}`;
+      ctx.font = `bold 13px ${this.font}`;
       if (owned) ctx.fillStyle = "#6a7a6a";
       else if (p.coins < it.cost) ctx.fillStyle = "#a86050";
       else ctx.fillStyle = "#ffd94a";
-      ctx.fillText(owned ? "✓ OWNED" : `${it.cost} c`, x + w - 26, ry + 32);
-      ry += 60;
+      ctx.fillText(owned ? "✓ OWNED" : `${it.cost} c`, x + w - 24, ry + 26);
+      ry += stride;
     }
     game.shop.rows = rows;
 
@@ -553,49 +565,46 @@ const UI = {
     ctx.fillText("Choose a boon \u2014 the valley remembers what you become.", CFG.VIEW_W / 2, 188);
 
     const cards = [];
+    const BOONS = CFG.CREST_BRANCHES;
     const cw = 200, chh = 200, gap = 24;
-    const totalW = CFG.BOONS.length * cw + (CFG.BOONS.length - 1) * gap;
+    const totalW = BOONS.length * cw + (BOONS.length - 1) * gap;
     const x0 = (CFG.VIEW_W - totalW) / 2, y0 = 216;
-    for (let i = 0; i < CFG.BOONS.length; i++) {
-      const b = CFG.BOONS[i];
+    for (let i = 0; i < BOONS.length; i++) {
+      const b = BOONS[i];
       const cx = x0 + i * (cw + gap);
       const selected = lu.sel === i;
       this.panel(ctx, cx, y0, cw, chh, { accent: selected ? "#ffcf6a" : "#8a7a5a" });
       if (selected) { ctx.strokeStyle = "#ffcf6a"; ctx.lineWidth = 3; ctx.strokeRect(cx + 1.5, y0 + 1.5, cw - 3, chh - 3); }
       cards.push({ x: cx, y: y0, w: cw, h: chh });
-      // icon
+      // icon per crest branch
       const ix = cx + cw / 2, iy = y0 + 52;
-      if (b.id === "vit") {
-        ctx.fillStyle = "#e0483c";
-        ctx.beginPath();
-        ctx.arc(ix - 8, iy - 4, 9, 0, 7); ctx.arc(ix + 8, iy - 4, 9, 0, 7); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(ix - 16, iy); ctx.lineTo(ix, iy + 20); ctx.lineTo(ix + 16, iy);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,0.5)";
-        ctx.fillRect(ix - 8, iy - 8, 4, 4);
-      } else if (b.id === "str") {
+      if (b.id === "blade") {
         ctx.save();
         ctx.translate(ix, iy + 14);
         ctx.rotate(-0.75);
         Sprites.swordShape(ctx, CFG.SWORDS[2], 22);
         ctx.restore();
+      } else if (b.id === "harvest") {
+        this.cropIcon(ctx, "pump", ix, iy);
+        ctx.fillStyle = "#9fe86a";
+        ctx.beginPath(); ctx.arc(ix - 12, iy - 10, 2.2, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(ix + 12, iy - 8, 2.2, 0, 7); ctx.fill();
       } else {
-        // winged boot-ish speed glyph
+        // beacon glyph: a small cyan crystal on a plinth
+        ctx.fillStyle = "#8a8f9a";
+        ctx.fillRect(ix - 9, iy + 12, 18, 6);
         ctx.fillStyle = "#7af2dc";
         ctx.beginPath();
-        ctx.moveTo(ix - 12, iy - 8);
-        ctx.lineTo(ix + 4, iy - 8);
-        ctx.lineTo(ix + 14, iy + 6);
-        ctx.lineTo(ix + 2, iy + 6);
-        ctx.lineTo(ix - 4, iy + 14);
-        ctx.lineTo(ix - 12, iy + 14);
+        ctx.moveTo(ix, iy - 14); ctx.lineTo(ix + 7, iy + 2); ctx.lineTo(ix, iy + 14); ctx.lineTo(ix - 7, iy + 2);
         ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "#7af2dc"; ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(ix - 6, iy - 14); ctx.lineTo(ix + 2, iy - 14);
-        ctx.moveTo(ix - 10, iy - 19); ctx.lineTo(ix - 2, iy - 19);
-        ctx.stroke();
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const bg2 = ctx.createRadialGradient(ix, iy, 2, ix, iy, 22);
+        bg2.addColorStop(0, "rgba(122,242,220,0.5)");
+        bg2.addColorStop(1, "rgba(122,242,220,0)");
+        ctx.fillStyle = bg2;
+        ctx.beginPath(); ctx.arc(ix, iy, 22, 0, 7); ctx.fill();
+        ctx.restore();
       }
       ctx.textAlign = "center";
       ctx.font = `bold 19px ${this.font}`;
@@ -1106,7 +1115,7 @@ const UI = {
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffd88a";
     ctx.font = `bold 44px ${this.font}`;
-    ctx.fillText("THE EMBER IS RESTORED", CFG.VIEW_W / 2, 116);
+    ctx.fillText("SEASON ONE — THE BEACON BURNS", CFG.VIEW_W / 2, 116);
     ctx.font = `italic 15px ${this.font}`;
     ctx.fillStyle = "#cfc6b0";
 
@@ -1150,6 +1159,7 @@ const UI = {
       yy += 25;
     }
     const bw = 260, bh = 46, bx = (CFG.VIEW_W - bw) / 2;
-    this.button(ctx, bx, 430, bw, bh, "Play Again", "again", () => game.startNew(true), {});
+    this.button(ctx, bx, 424, bw, bh, "Keep Playing", "keep", () => game.startFreeplay(), { accent: "#7af2dc" });
+    this.button(ctx, bx, 478, bw, bh, "Play Again", "again", () => game.startNew(true), {});
   },
 };

@@ -22,6 +22,41 @@ Rendered on a chunky pixel grid (half-res buffer + nearest-neighbor upscale) for
 | Pause | `Esc` / `P` |
 | Mute | `M` |
 
+## The Beacon Lattice (the expandable premise)
+
+The closed 3-act ending is gone. The valley is now **Crossroads Beacon #1** of the old
+kingdom's **Wardstone Lattice** — a web of beacons holding back the creeping **Dusk**.
+You wake bruised (88/100 HP) on Day 1 with two cracked potions, a damaged **Warden's Crest**,
+and Mira's starter Dewleaf seeds. Relighting the beacon doesn't end the world — it widens
+its ring, and every future chapter is simply the next darkened sector coming into range.
+
+**js/content.js is the single file a chapter update touches.** Every chapter follows the
+5-piece template (door · hazard · new crop+material · rescued NPC · finale boss), and the
+registry — `Content.LEVELS` — already holds Levels 1–5 plus a copy-paste template record
+for Level 6+. Enemies, crops, gear tiers and shrine data all flow from this registry into
+the engine at load time, so new content is data, not rewrites.
+
+### Endless systems (no hard cap)
+
+- **Warden's Crest**: every level grants a point in Blade (+4 ATK), Harvest (+15% crop
+  value, +10 potion healing) or Beacon (+10% speed, +15% beacon light) — repeatable forever,
+  plus +8 max HP per level
+- **Dusk Shards** drop from Dusk vermin and bosses (the Alpha Crawler on the north road
+  guarantees 3) — Bram's forge **Tempers** your blade +2 damage per application, infinitely
+- **Harvest Essence** flows from every harvest — **Beacon Attunements** grant +6% crop
+  value each, infinitely
+- **Gear ladder**: Rusty → Iron → Ember (hidden chest) → **Runesteel Edge** → Dawnforged (Ch.4)
+- **Beacon tiers 1–5** are derived from story progress — the shrine grows orbiting rings
+  and a wider light radius; victory opens **Roads Beyond** freeplay instead of closing the world
+
+### Chapter One (live)
+
+The Dimming Crossroads: wake at the beacon, cleanse 5 Dusk vermin (slimes in the meadow,
+**Dusk-Crawlers** on the north road), face the **Alpha Crawler** past the north signpost,
+descend to the cavern, fell Maldrek, and relight the beacon. Chapters 2–5 (Broken
+Timberland, Sunken Mill, Hollow Quarry, Vault I: Ashen Seal) are spec'd in the registry,
+waiting to be built.
+
 ## The story
 
 Eldergrove's Ember Shard — a star that fell and chose to stay — was stolen into the eastern
@@ -104,7 +139,7 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - 3 enemy types with distinct AI (hopping slimes, lunging skeletons, ranged wisps) + a multi-attack boss with enrage phases and minion summons
 - **Timed respawns**: spawn points recycle their fallen monsters (~20–32s), with anti-pop-in spacing
 - XP, leveling, coins, potion looting, hidden chests, three sword tiers
-- **Ferra's Forge** — a working shop: potions, weapon upgrade, whetstone sharpening, heart tonic, seeds (keyboard + mouse)
+- **Bram's Forge** — a working shop: potions, weapon ladder, whetstones, heart tonic, seeds, plus the infinite **Temper** and **Attunement** tracks (keyboard + mouse)
 - Quest chain with dialogs, a shrine that saves + heals (localStorage), death/respawn, victory stats screen
 - Minimap, boss HP bar, quest tracker, pause menu, typewriter dialogs
 - Procedural chiptune music (3 tracks: overworld / cavern / boss) and ~25 synthesized sound effects — zero audio files
@@ -135,7 +170,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 148 game-logic assertions, no browser needed
+node tools/headless-test.js        # 191 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js

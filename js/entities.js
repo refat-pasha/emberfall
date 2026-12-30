@@ -181,6 +181,11 @@ class Pickup {
         AudioSys.sfx.potion();
         game.toast(`+${this.val} Potion${this.val > 1 ? "s" : ""} (Q to drink)`, "#9fe0ff");
         break;
+      case "dusk":
+        p.duskShards += this.val;
+        AudioSys.sfx.clink();
+        game.dmgNums.add(this.x, this.y - 10, "+Dusk", "#b89aff");
+        break;
       case "key":
         p.hasKey = true;
         AudioSys.sfx.key();
@@ -248,17 +253,21 @@ class Player {
     this.walkT = 0;
 
     this.maxHp = CFG.PLAYER.BASE_HP;
-    this.hp = this.maxHp;
+    this.hp = Content.START.hp;   // Ch.1: you wake bruised at 88/100
     this.level = 1;
     this.xp = 0;
-    this.coins = 0;
-    this.potions = 2;
+    this.coins = Content.START.coins;
+    this.potions = Content.START.potions;
     this.swordTier = 0;
-    this.whet = 0;          // whetstone sharpenings from Ferra (max 3)
+    this.whet = 0;          // whetstone sharpenings from Bram (max 3)
+    this.temper = 0;         // +N temper track (infinite, fed by Dusk Shards)
+    this.attune = 0;         // beacon attunements (infinite, fed by Harvest Essence)
+    this.duskShards = 0;     // currency of the endless forge
+    this.essence = 0;        // harvest essence
     this.heartBought = false; // heart tonic purchased
-    this.vit = 0; this.str = 0; this.swift = 0; // level-up boons
-    this.pendingBoons = 0;  // queued level-up choices
-    this.seeds = { ember: 0, pump: 0, sun: 0 };
+    this.crest = { blade: 0, harvest: 0, beacon: 0 }; // Warden's Crest branches
+    this.pendingBoons = 0;  // queued crest choices
+    this.seeds = { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
     this.hasKey = false;
     this.hasShard = false;
 
@@ -275,16 +284,18 @@ class Player {
   get dmg() {
     return CFG.SWORDS[this.swordTier].dmg
       + this.whet * CFG.SHOP.WHET_BONUS
-      + this.str * 4;
+      + this.temper * CFG.TEMPER.dmgPerTemper
+      + this.crest.blade * 4;
   }
-  get speedFactor() { return 1 + Math.min(0.4, this.swift * 0.10); }
+  get speedFactor() { return 1 + Math.min(0.4, this.crest.beacon * 0.10); }
   get speed() { return CFG.PLAYER.SPEED * this.speedFactor; }
-  get seedCount() { return this.seeds.ember + this.seeds.pump + this.seeds.sun; }
+  get potionHeal() { return CFG.PLAYER.POTION_HEAL + this.crest.harvest * 10; }
+  get cropValueMult() { return 1 + this.crest.harvest * 0.15 + this.attune * CFG.ATTUNE.valueBonus; }
+  get seedCount() { return this.seeds.dewleaf + this.seeds.ember + this.seeds.pump + this.seeds.sun; }
 
   applyBoon(id) {
-    if (id === "vit") { this.vit++; this.maxHp += 25; this.hp = this.maxHp; }
-    if (id === "str") this.str++;
-    if (id === "swift") this.swift++;
+    const b = CFG.CREST_BRANCHES.find((x) => x.id === id);
+    if (b) b.apply(this);
   }
 
   heal(n, game) {
@@ -303,12 +314,14 @@ class Player {
     while (this.xp >= CFG.LEVEL.xpFor(this.level)) {
       this.xp -= CFG.LEVEL.xpFor(this.level);
       this.level++;
+      this.maxHp += 8;            // every crest level toughens the body
+      this.hp = Math.min(this.maxHp, this.hp + 8);
       this.pendingBoons++;
       leveled = true;
       game.particles.levelBurst(this.x, this.y);
       game.shake(4, 0.3);
       AudioSys.sfx.levelup();
-      game.toast(`Level ${this.level}! Choose a boon.`, "#ffe27a");
+      game.toast(`Crest level ${this.level}! Choose a branch.`, "#ffe27a");
     }
     if (leveled && game.state === "play") game.openLevelUp();
   }
@@ -512,8 +525,8 @@ class Enemy {
     this.dead = true;
     const c = CFG.ENEMIES[this.type];
     game.stats.kills++;
-    if (this.type === "slime") {
-      game.particles.goo(this.x, this.y);
+    if (this.type === "slime" || this.type === "crawler") {
+      game.particles.goo(this.x, this.y, this.type === "crawler" ? "#6a4a8a" : "#54b04a");
       if (game.quest.stage === 1) game.quest.slimeKills++;
     } else if (this.type === "skeleton") {
       game.particles.burst(this.x, this.y - 10, "#e6e2d6", 12, 110);
@@ -531,6 +544,12 @@ class Enemy {
     for (let i = 0; i < coins; i++) drop(new Pickup("coin", this.x, this.y - 6));
     if (Math.random() < 0.32) drop(new Pickup("heart", this.x + 8, this.y - 6));
     if (Math.random() < 0.08) drop(new Pickup("potion", this.x - 8, this.y - 6, 1));
+    // Dusk Shards — the currency of the endless forge
+    if (c.duskChance && Math.random() < c.duskChance) {
+      const n = c.duskCount || 1;
+      for (let i = 0; i < n; i++) drop(new Pickup("dusk", this.x + (Math.random() - 0.5) * 16, this.y - 8));
+    }
+    if (this.type === "alpha") game.toast("The Alpha Crawler falls — the north road breathes easier.", "#b89aff");
   }
 
   update(dt, game) {
@@ -544,7 +563,7 @@ class Enemy {
     const alive = !p.dead;
 
     switch (this.type) {
-      case "slime": this.updateSlime(dt, game, p, d, alive); break;
+      case "slime": case "crawler": case "alpha": this.updateSlime(dt, game, p, d, alive); break;
       case "skeleton": this.updateSkeleton(dt, game, p, d, alive); break;
       case "wisp": this.updateWisp(dt, game, p, d, alive); break;
       case "golem": this.updateGolem(dt, game, p, d, alive); break;
@@ -729,7 +748,7 @@ class Enemy {
   }
 
   draw(ctx, t) {
-    const fn = { slime: "slime", skeleton: "skeleton", wisp: "wisp", golem: "golem" }[this.type];
+    const fn = { slime: "slime", crawler: "crawler", alpha: "alpha", skeleton: "skeleton", wisp: "wisp", golem: "golem" }[this.type];
     Sprites[fn](ctx, this, t);
   }
 }

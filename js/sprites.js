@@ -932,6 +932,16 @@ const Sprites = {
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.8)";
     ctx.fillRect(cx - 1, cy - 6, 2, 6);
+    // beacon tier: orbiting wisp rings — the lattice wakes sector by sector
+    const tier = (game && game.shrineTier) ? game.shrineTier() : 1;
+    for (let i = 0; i < tier; i++) {
+      const a = t * (0.8 + i * 0.22) + (i / Math.max(1, tier)) * Math.PI * 2;
+      const rr = 14 + i * 4.5;
+      const ox = cx + Math.cos(a) * rr;
+      const oy = py + 12 + Math.sin(a) * rr * 0.45;
+      ctx.fillStyle = `rgba(122,242,220,${0.75 - i * 0.1})`;
+      ctx.beginPath(); ctx.arc(ox, oy, 2.2 - i * 0.15, 0, 7); ctx.fill();
+    }
   },
 
   chest(ctx, px, py, open) {
@@ -1204,6 +1214,78 @@ const Sprites = {
     ctx.beginPath(); ctx.arc(x + 4 + dx * 2.6, y - h * 0.62 - lift, 1.2, 0, 7); ctx.fill();
     // hp bar if damaged
     this.enemyHp(ctx, e, x, y - h - lift - 8);
+  },
+
+  crawler(ctx, e, t) {
+    // Dusk-Crawler: violet blob with ember cracks and dim orange eyes
+    const { x, y } = e;
+    const hop = e.hopPhase || 0;
+    const squash = e.hopping ? 1 + Math.sin(hop * Math.PI) * 0.25 : 1 + Math.sin(t * 4 + e.seed * 6) * 0.06;
+    const lift = e.hopping ? Math.sin(hop * Math.PI) * 9 : 0;
+    this.shadow(ctx, x, y, 10 * (1 / squash));
+    const w = 14 * squash, h = 12 * (2 - squash);
+    ctx.fillStyle = e.hurtT > 0 ? "#ffffff" : "#5a3d7a";
+    ctx.beginPath();
+    ctx.ellipse(x, y - h / 2 - lift, w, h / 2 + 2, 0, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = e.hurtT > 0 ? "#fff" : "#7a55a0";
+    ctx.beginPath(); ctx.ellipse(x - w * 0.3, y - h * 0.65 - lift, w * 0.45, h * 0.3, 0, 0, 7); ctx.fill();
+    // ember cracks
+    ctx.strokeStyle = "rgba(255,140,60,0.75)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - h - lift + 4); ctx.lineTo(x - 2, y - h * 0.6 - lift);
+    ctx.moveTo(x + 4, y - h - lift + 3); ctx.lineTo(x + 6, y - h * 0.55 - lift);
+    ctx.stroke();
+    // eyes — dim furnace dots
+    const dx = e.faceX || 0;
+    ctx.fillStyle = "#ff9b50";
+    ctx.beginPath(); ctx.arc(x - 4 + dx * 2, y - h * 0.6 - lift, 2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 4 + dx * 2, y - h * 0.6 - lift, 2, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2a1430";
+    ctx.beginPath(); ctx.arc(x - 4 + dx * 2.4, y - h * 0.6 - lift, 0.9, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 4 + dx * 2.4, y - h * 0.6 - lift, 0.9, 0, 7); ctx.fill();
+    this.enemyHp(ctx, e, x, y - h - lift - 8);
+  },
+
+  alpha(ctx, e, t) {
+    // Alpha Crawler: the north road's dusk-champion — big, cracked, horned
+    const { x, y } = e;
+    const hop = e.hopPhase || 0;
+    const squash = e.hopping ? 1 + Math.sin(hop * Math.PI) * 0.22 : 1 + Math.sin(t * 3 + e.seed * 5) * 0.05;
+    const lift = e.hopping ? Math.sin(hop * Math.PI) * 12 : 0;
+    this.shadow(ctx, x, y, 20 * (1 / squash));
+    const w = 24 * squash, h = 20 * (2 - squash);
+    ctx.fillStyle = e.hurtT > 0 ? "#ffffff" : "#4a2d66";
+    ctx.beginPath();
+    ctx.ellipse(x, y - h / 2 - lift, w, h / 2 + 3, 0, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = e.hurtT > 0 ? "#fff" : "#68458e";
+    ctx.beginPath(); ctx.ellipse(x - w * 0.3, y - h * 0.62 - lift, w * 0.5, h * 0.32, 0, 0, 7); ctx.fill();
+    // horns
+    ctx.fillStyle = "#2e1a42";
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - h - lift + 6); ctx.lineTo(x - 16, y - h - lift - 4); ctx.lineTo(x - 6, y - h - lift + 2);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y - h - lift + 6); ctx.lineTo(x + 16, y - h - lift - 4); ctx.lineTo(x + 6, y - h - lift + 2);
+    ctx.closePath(); ctx.fill();
+    // wide ember cracks
+    ctx.strokeStyle = "rgba(255,120,40,0.85)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, y - h - lift + 6); ctx.lineTo(x - 4, y - h * 0.55 - lift); ctx.lineTo(x - 9, y - h * 0.3 - lift);
+    ctx.moveTo(x + 7, y - h - lift + 4); ctx.lineTo(x + 11, y - h * 0.5 - lift);
+    ctx.moveTo(x - 1, y - h - lift + 2); ctx.lineTo(x + 1, y - h * 0.4 - lift);
+    ctx.stroke();
+    // eyes
+    ctx.fillStyle = "#ffaa4a";
+    ctx.beginPath(); ctx.arc(x - 6, y - h * 0.62 - lift, 3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 6, y - h * 0.62 - lift, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#200f28";
+    ctx.beginPath(); ctx.arc(x - 6, y - h * 0.62 - lift, 1.2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 6, y - h * 0.62 - lift, 1.2, 0, 7); ctx.fill();
+    this.enemyHp(ctx, e, x, y - h - lift - 12);
   },
 
   skeleton(ctx, e, t) {
@@ -1538,6 +1620,27 @@ const Sprites = {
         ctx.beginPath(); ctx.ellipse(x, py, 6 * sq + 1, 6, 0, 0, 7); ctx.fill();
         ctx.fillStyle = "#c89a18";
         ctx.beginPath(); ctx.ellipse(x, py, (6 * sq + 1) * 0.55, 3.4, 0, 0, 7); ctx.fill();
+        break;
+      }
+      case "dusk": {
+        // Dusk Shard — violet crystal of the endless forge
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const dg = ctx.createRadialGradient(x, py, 1, x, py, 12);
+        dg.addColorStop(0, "rgba(184,154,255,0.6)");
+        dg.addColorStop(1, "rgba(184,154,255,0)");
+        ctx.fillStyle = dg;
+        ctx.beginPath(); ctx.arc(x, py, 12, 0, 7); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#8a5fc0";
+        ctx.beginPath();
+        ctx.moveTo(x, py - 7);
+        ctx.lineTo(x + 4, py);
+        ctx.lineTo(x, py + 7);
+        ctx.lineTo(x - 4, py);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#c8aaff";
+        ctx.fillRect(x - 1, py - 4, 2, 6);
         break;
       }
       case "heart": {

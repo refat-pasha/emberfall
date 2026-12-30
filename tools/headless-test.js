@@ -48,15 +48,15 @@ global.performance = { now: () => Date.now() };
 global.requestAnimationFrame = () => {};
 
 // ---------- load game scripts ----------
-const files = ["config.js", "input.js", "audio.js", "sprites.js", "world.js", "entities.js", "ui.js", "game.js"];
+const files = ["config.js", "content.js", "input.js", "audio.js", "sprites.js", "world.js", "entities.js", "ui.js", "game.js"];
 let src = "";
 for (const f of files) src += fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8") + "\n";
 
 // main.js is skipped (it only wires the real browser loop)
 
 // eslint-disable-next-line no-eval
-const run = eval(`(function(){${src}\nreturn {CFG, Input, AudioSys, Sprites, World, UI, Game, Pickup, Projectile, Enemy, Player, ParticleSystem, DamageNumbers};})()`);
-const { CFG, Input, World, Game, Enemy } = run;
+const run = eval(`(function(){${src}\nreturn {CFG, Input, AudioSys, Sprites, World, UI, Game, Pickup, Projectile, Enemy, Player, ParticleSystem, DamageNumbers, Content};})()`);
+const { CFG, Input, World, Game, Enemy, Content } = run;
 
 // ---------- tiny assert helpers ----------
 let passed = 0, failed = 0;
@@ -300,7 +300,7 @@ ok(Game.pickups.some((p) => p.type === "key"), "key pickup spawned from chest");
 section("shop: Ferra's Forge");
 Game.startNew();
 const smith = Game.npcs.find((n) => n.id === "smith");
-ok(!!smith, "Ferra the smith stands in the village");
+ok(!!smith, "Bram the smith stands in the village");
 Game.player.coins = 200;
 Game.player.x = smith.x; Game.player.y = smith.y - 30;
 const sit2 = Game.nearestInteractable();
@@ -524,28 +524,109 @@ sh3.act();
 ok(Game.clock.day === dayBeforeSleep + 1 && Game.clock.t < 0.1, "sleeping skips to next morning");
 ok(Game.player.hp === Game.player.maxHp, "sleep heals to full");
 
-section("level-up boons");
+section("Warden's Crest branches");
 Game.startNew();
+ok(Game.player.hp === Content.START.hp && Game.player.maxHp === 100, "Ch.1 start: bruised at 88/100 HP");
+ok(Game.player.seeds.dewleaf === 2, "Mira's starter Dewleaf seeds granted");
+ok(Game.player.duskShards === 0 && Game.player.essence === 0, "starts with no Dusk Shards or Essence");
 const lv0 = Game.player.level;
 const baseDmg = Game.player.dmg;
 Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
 ok(Game.player.level === lv0 + 1, "level gained");
-ok(Game.state === "levelup", "boon choice opens on level up");
-ok(Game.player.pendingBoons === 1, "boon pending");
-press("Digit2"); frames(1); release("Digit2");
-ok(Game.player.str === 1 && Game.player.dmg === baseDmg + 4, "Strength boon: +4 damage");
+ok(Game.state === "levelup", "crest choice opens on level up");
+ok(Game.player.pendingBoons === 1, "crest point pending");
+ok(Game.player.maxHp === 108, "every crest level toughens the body (+8 max HP)");
+press("Digit1"); frames(1); release("Digit1");
+ok(Game.player.crest.blade === 1 && Game.player.dmg === baseDmg + 4, "Blade branch: +4 damage");
 ok(Game.state === "play" && Game.player.pendingBoons === 0, "back to play after choosing");
-// swiftness + vitality
+// Harvest branch: crop value + potion healing
+Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
+press("Digit2"); frames(1); release("Digit2");
+ok(Game.player.crest.harvest === 1, "Harvest branch taken");
+ok(Math.abs(Game.player.cropValueMult - 1.15) < 0.001, "Harvest: +15% crop value");
+ok(Game.player.potionHeal === CFG.PLAYER.POTION_HEAL + 10, "Harvest: potions heal +10");
+// Beacon branch: speed + light
 Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
 press("Digit3"); frames(1); release("Digit3");
-ok(Game.player.swift === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * 1.1) < 0.01, "Swiftness boon: +10% speed");
-Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
-press("Digit1"); frames(1); release("Digit1");
-ok(Game.player.vit === 1 && Game.player.maxHp === 125 && Game.player.hp === 125, "Vitality boon: +25 max HP, full heal");
+ok(Game.player.crest.beacon === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * 1.1) < 0.01, "Beacon branch: +10% speed");
 // persistence
 Game.save();
 Game.continueGame();
-ok(Game.player.vit === 1 && Game.player.str === 1 && Game.player.swift === 1, "boons persist through save/load");
+ok(Game.player.crest.blade === 1 && Game.player.crest.harvest === 1 && Game.player.crest.beacon === 1, "crest branches persist through save/load");
+
+section("beacon lattice: content registry");
+ok(Content.LEVELS.length >= 6, "levels registry holds the chapter list (got " + Content.LEVELS.length + ")");
+ok(Content.LEVELS.every((l) => l.door && l.hazard && l.crop && l.material && l.npc && l.boss), "every level record follows the 5-piece template");
+ok(Content.LEVELS.some((l) => l.status === "template"), "plug-in template record present for future chapters");
+ok(Content.GEAR_TIERS.length >= 5, "gear tier ladder (wood..dawnforged) registered");
+ok(Content.CREST_BRANCHES.length === 3, "three crest branches registered");
+ok(CFG.SWORDS.length >= 4 && CFG.SWORDS[3].name === "Runesteel Edge", "runesteel tier wired into the gear ladder");
+ok(CFG.CROPS.dewleaf && CFG.CROPS.dewleaf.days === 1, "Dewleaf starter crop registered");
+
+section("Dusk-Crawlers & the Alpha");
+Game.startNew();
+const crawlers = Game.enemies.filter((e) => e.type === "crawler" && !e.dead);
+ok(crawlers.length === 4, "four Dusk-Crawlers hold the north edge");
+const alphaE = Game.enemies.find((e) => e.type === "alpha" && !e.dead);
+ok(!!alphaE, "the Alpha Crawler lurks past the north signpost");
+ok(alphaE.y < World.px(16), "Alpha posted just north of the signpost");
+// crawler kills count toward Chapter One's quest
+Game.quest.stage = 1;
+const questKills0 = Game.quest.slimeKills;
+crawlers[0].hp = 1;
+crawlers[0].takeHit(99, Game, crawlers[0].x + 4, crawlers[0].y);
+ok(Game.quest.slimeKills === questKills0 + 1, "crawler kills count toward the Ch.1 vermin quest");
+// the Alpha drops Dusk Shards (guaranteed)
+Game.enemies = [];
+const alpha2 = new Enemy("alpha", Game.player.x + 60, Game.player.y);
+Game.enemies.push(alpha2);
+const dusk0 = Game.player.duskShards;
+alpha2.hp = 1;
+alpha2.takeHit(999, Game, alpha2.x, alpha2.y);
+ok(Game.pickups.filter((pk) => pk.type === "dusk").length >= 3, "Alpha Crawler drops 3 Dusk Shards");
+frames(160);
+ok(Game.player.duskShards >= dusk0 + 3, "Dusk Shards auto-collected");
+
+section("endless forge: temper & attunement");
+Game.enterArea("overworld", "start");
+Game.player.coins = 200;
+Game.player.duskShards = 9;
+Game.player.essence = 8;
+const shop2 = Game.npcs.find((n) => n.id === "smith");
+Game.player.x = shop2.x; Game.player.y = shop2.y - 30;
+Game.talkTo(shop2);
+ok(Game.state === "shop", "Bram's forge opens");
+for (let i = 0; i < 8; i++) { press("ArrowDown"); frames(1); release("ArrowDown"); }
+const dmgBefore = Game.player.dmg;
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.temper === 1 && Game.player.dmg === dmgBefore + 2, "first temper: +2 damage, forever");
+ok(Game.player.duskShards === 6, "temper consumed 3 Dusk Shards");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.temper === 2 && Game.player.dmg === dmgBefore + 4, "second temper stacks - the track has no cap");
+press("ArrowDown"); frames(1); release("ArrowDown");
+const multBefore = Game.player.cropValueMult;
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.attune === 1 && Game.player.cropValueMult > multBefore, "attunement: +6% crop value, forever");
+ok(Game.player.essence === 4, "attunement consumed 4 Harvest Essence");
+Game.player.essence = 0;
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.attune === 1, "attunement denied without Essence");
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "play", "forge closes");
+
+section("beacon tiers & freeplay");
+Game.startNew();
+ok(Game.shrineTier() === 1, "beacon starts at tier 1 (dim)");
+Game.quest.stage = 1;
+ok(Game.shrineTier() === 2, "tier 2 after the first quest");
+Game.quest.stage = 3;
+ok(Game.shrineTier() === 3, "tier 3 once the cavern opens");
+Game.flags.bossDead = true;
+ok(Game.shrineTier() === 4, "tier 4 when the warden falls");
+ok(Game.shrineRadius() > 200, "beacon light radius grows with tier");
+Game.quest.stage = 5;
+ok(Game.shrineTier() === 5, "tier 5 in Roads Beyond freeplay");
+ok(Game.questText().includes("Roads Beyond"), "freeplay quest tracker shows the open road");
 
 section("dungeon expansion");
 Game.startNew();

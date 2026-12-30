@@ -203,6 +203,11 @@ const World = {
         { type: "skeleton", tx: 22, ty: 8 }, { type: "skeleton", tx: 30, ty: 11 },
         { type: "skeleton", tx: 36, ty: 7 }, { type: "skeleton", tx: 27, ty: 6 },
         { type: "skeleton", tx: 39, ty: 9 },
+        // Dusk-Crawlers on the north edge (Ch.1 vermin)
+        { type: "crawler", tx: 12, ty: 19 }, { type: "crawler", tx: 16, ty: 17 },
+        { type: "crawler", tx: 19, ty: 15 }, { type: "crawler", tx: 22, ty: 13 },
+        // Alpha Crawler — lurking just past the north signpost
+        { type: "alpha", tx: 14, ty: 14 },
       ],
       npcs: [
         { id: "elder", tx: 16, ty: 31 },
