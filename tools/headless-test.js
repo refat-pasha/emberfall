@@ -416,6 +416,43 @@ ok(farmPathClear, "farm path fully walkable");
 ok(World.tileOf(Game.npcs.find((n) => n.id === "smith").x) !== 6, "woodpile doesn't cover Ferra");
 ok(!World.isSolid(Game.area, 12, 31, Game) && !World.isSolid(Game.area, 12, 30, Game), "shrine spur walkable");
 
+section("auto-collect loot");
+Game.startNew();
+// kill an enemy far away — drops fly to the hero without walking
+Game.enemies = [];
+const farSlime = new Enemy("slime", Game.player.x + 200, Game.player.y);
+Game.enemies.push(farSlime);
+const coinsA = Game.player.coins;
+farSlime.takeHit(9999, Game, farSlime.x, farSlime.y);
+ok(Game.pickups.length > 0 && Game.pickups.every((pk) => pk.auto), "kill drops are marked auto-collect");
+frames(120); // pop out + fly 200px
+ok(Game.player.coins > coinsA, "loot auto-collected after a kill (no walking)");
+ok(!Game.pickups.some((pk) => pk.type === "coin"), "no coins left on the ground");
+// chest unlock: the key flies over on its own
+Game.enterArea("overworld", "start");
+const keyChest2 = Game.area.chests.find((c) => `${c.tx}_${c.ty}` === "40_6");
+Game.player.x = World.px(keyChest2.tx); Game.player.y = World.px(keyChest2.ty + 1); // stand adjacent
+const openIt = Game.nearestInteractable();
+ok(openIt && openIt.label.includes("Open"), "chest prompt");
+openIt.act();
+ok(Game.pickups.some((pk) => pk.type === "key" && pk.auto), "key dropped with auto-collect");
+frames(90);
+ok(Game.player.hasKey, "iron key auto-collected from the chest");
+ok(!Game.pickups.some((pk) => pk.type === "key"), "key consumed");
+// boss shard also vacuums in
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+const boss2 = Game.enemies.find((e) => e.type === "golem");
+Game.quest.stage = 3;
+boss2.hp = 1;
+boss2.takeHit(999, Game, boss2.x, boss2.y);
+ok(Game.pickups.some((pk) => pk.type === "shard" && pk.auto), "shard dropped with auto-collect");
+// advance past the dying-words dialog, then let the shard fly
+let g4 = 0;
+while (Game.state === "dialog" && g4++ < 50) { frames(30); if (Game.dialog) Game.dialog.chars = 99999; press("Space"); frames(1); release("Space"); }
+frames(280); // the shard flies ~1100px across the hall at 430px/s
+ok(Game.player.hasShard, "ember shard auto-collected after the boss falls");
+
 section("day/night cycle");
 Game.startNew();
 ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");

@@ -390,30 +390,31 @@ const Game = {
     const cx = World.px(c.tx), cy = World.px(c.ty) - 6;
     this.particles.burst(cx, cy, "#ffd94a", 10, 80);
     this.toast(`Found: ${loot.name}!`, "#ffd94a");
+    const drop = (pk) => { pk.auto = true; this.pickups.push(pk); };
     switch (loot.kind) {
       case "key":
-        this.pickups.push(new Pickup("key", cx, cy));
+        drop(new Pickup("key", cx, cy));
         this.save();
         break;
       case "sword":
-        this.pickups.push(new Pickup("sword", cx, cy, 2)); // Ember Sword (tier 2)
+        drop(new Pickup("sword", cx, cy, 2)); // Ember Sword (tier 2)
         this.save();
         break;
       case "potions":
-        this.pickups.push(new Pickup("potion", cx - 8, cy, 2));
-        for (let i = 0; i < 6; i++) this.pickups.push(new Pickup("coin", cx + 8, cy));
+        drop(new Pickup("potion", cx - 8, cy, 2));
+        for (let i = 0; i < 6; i++) drop(new Pickup("coin", cx + 8, cy));
         break;
       case "coins":
-        for (let i = 0; i < 10; i++) this.pickups.push(new Pickup("coin", cx, cy));
-        this.pickups.push(new Pickup("heart", cx + 10, cy));
+        for (let i = 0; i < 10; i++) drop(new Pickup("coin", cx, cy));
+        drop(new Pickup("heart", cx + 10, cy));
         break;
       case "bigcoins":
-        for (let i = 0; i < 14; i++) this.pickups.push(new Pickup("coin", cx + (Math.random() - 0.5) * 24, cy));
-        this.pickups.push(new Pickup("heart", cx + 12, cy));
+        for (let i = 0; i < 14; i++) drop(new Pickup("coin", cx + (Math.random() - 0.5) * 24, cy));
+        drop(new Pickup("heart", cx + 12, cy));
         break;
       case "treasure":
-        this.pickups.push(new Pickup("potion", cx - 8, cy, 3));
-        for (let i = 0; i < 6; i++) this.pickups.push(new Pickup("coin", cx + 10, cy));
+        drop(new Pickup("potion", cx - 8, cy, 3));
+        for (let i = 0; i < 6; i++) drop(new Pickup("coin", cx + 10, cy));
         break;
     }
   },
@@ -696,8 +697,15 @@ const Game = {
     this.particles.burst(boss.x, boss.y - 20, "#8a8595", 30, 220);
     this.particles.burst(boss.x, boss.y - 20, "#ff9b3d", 20, 160);
     this.player.addXP(CFG.ENEMIES.golem.xp, this);
-    this.pickups.push(new Pickup("shard", boss.x, boss.y - 10));
-    for (let i = 0; i < 8; i++) this.pickups.push(new Pickup("coin", boss.x + (Math.random() - 0.5) * 30, boss.y));
+    // boss loot zips straight to the hero
+    const shardPk = new Pickup("shard", boss.x, boss.y - 10);
+    shardPk.auto = true;
+    this.pickups.push(shardPk);
+    for (let i = 0; i < 8; i++) {
+      const pk = new Pickup("coin", boss.x + (Math.random() - 0.5) * 30, boss.y);
+      pk.auto = true;
+      this.pickups.push(pk);
+    }
     this.setBanner("WARDEN FELLED", "The shard is yours", "#ffd88a");
     AudioSys.playMusic("cavern");
     if (this.quest.stage === 3) this.setStage(4);
@@ -877,8 +885,16 @@ const Game = {
     AudioSys.sfx.heart();
     this.dmgNums.add(cx, cy - 20, "+" + crop.value, "#ffd94a");
     this.particles.burst(cx, cy - 8, "#9fe86a", 12, 90);
-    if (Math.random() < crop.heartChance) this.pickups.push(new Pickup("heart", cx + 10, cy));
-    if (Math.random() < crop.potionChance) this.pickups.push(new Pickup("potion", cx - 10, cy, 1));
+    if (Math.random() < crop.heartChance) {
+      const hp = new Pickup("heart", cx + 10, cy);
+      hp.auto = true;
+      this.pickups.push(hp);
+    }
+    if (Math.random() < crop.potionChance) {
+      const pp = new Pickup("potion", cx - 10, cy, 1);
+      pp.auto = true;
+      this.pickups.push(pp);
+    }
     plot.crop = null;
     this.save();
   },

@@ -124,18 +124,32 @@ class Pickup {
     this.type = type; this.x = x; this.y = y; this.val = val;
     this.bobT = Math.random() * 6;
     this.age = 0;
+    this.auto = false; // auto-collect: flies to the player on its own
     this.vx = (Math.random() - 0.5) * 60;
     this.vy = -60 - Math.random() * 40;
   }
   update(dt, game) {
     this.age += dt;
     this.bobT += dt;
+    const p = game.player;
     if (this.age < 0.3) { // little pop out
       this.vy += 300 * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
+      return;
     }
-    const p = game.player;
+    if (this.auto) {
+      // vacuum: loot zips straight to the hero
+      const dx = p.x - this.x, dy = (p.y - 8) - this.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const sp = 430;
+      this.x += (dx / d) * sp * dt;
+      this.y += (dy / d) * sp * dt;
+      if (Math.random() < 0.35)
+        game.particles.spawn({ x: this.x, y: this.y, life: 0.16, size: 1.5, color: "rgba(255,238,170,0.5)" });
+      if (d < 24) this.collect(game);
+      return;
+    }
     const dx = p.x - this.x, dy = p.y - this.y - 8;
     const d = Math.hypot(dx, dy);
     if (this.age > 0.25 && d < CFG.PLAYER.MAGNET_R && this.type !== "key" && this.type !== "shard" && this.type !== "sword") {
@@ -144,43 +158,47 @@ class Pickup {
       this.y += (dy / d) * pull * 3;
     }
     // collect
-    if (d < 18 && this.age > 0.15) {
-      this.dead = true;
-      switch (this.type) {
-        case "coin":
-          game.player.coins += this.val;
-          game.stats.coinsEarned += this.val;
-          AudioSys.sfx.coin();
-          game.dmgNums.add(this.x, this.y - 10, "+" + this.val, "#ffd94a");
-          break;
-        case "heart":
-          game.player.heal(20, game);
-          AudioSys.sfx.heart();
-          break;
-        case "potion":
-          game.player.potions += this.val;
-          AudioSys.sfx.potion();
-          game.toast(`+${this.val} Potion${this.val > 1 ? "s" : ""} (Q to drink)`, "#9fe0ff");
-          break;
-        case "key":
-          game.player.hasKey = true;
-          AudioSys.sfx.key();
-          game.toast("Iron Key obtained!", "#ffd94a");
-          game.particles.burst(this.x, this.y - 10, "#ffd94a", 12);
-          break;
-        case "shard":
-          game.player.hasShard = true;
-          AudioSys.sfx.key();
-          game.toast("Ember Shard obtained! It hums like a heartbeat.", "#ffb050");
-          game.particles.burst(this.x, this.y - 10, "#ffb050", 16);
-          break;
-        case "sword":
-          game.player.swordTier = Math.max(game.player.swordTier, this.val);
-          AudioSys.sfx.chest();
-          game.toast(`${CFG.SWORDS[this.val].name} equipped \u2014 the forge-fires of old still live in this blade.`, "#ff9b3d");
-          game.particles.burst(this.x, this.y - 10, "#ff9b3d", 14);
-          break;
-      }
+    if (d < 18 && this.age > 0.15) this.collect(game);
+  }
+
+  collect(game) {
+    if (this.dead) return;
+    this.dead = true;
+    const p = game.player;
+    switch (this.type) {
+      case "coin":
+        p.coins += this.val;
+        game.stats.coinsEarned += this.val;
+        AudioSys.sfx.coin();
+        game.dmgNums.add(this.x, this.y - 10, "+" + this.val, "#ffd94a");
+        break;
+      case "heart":
+        p.heal(20, game);
+        AudioSys.sfx.heart();
+        break;
+      case "potion":
+        p.potions += this.val;
+        AudioSys.sfx.potion();
+        game.toast(`+${this.val} Potion${this.val > 1 ? "s" : ""} (Q to drink)`, "#9fe0ff");
+        break;
+      case "key":
+        p.hasKey = true;
+        AudioSys.sfx.key();
+        game.toast("Iron Key obtained!", "#ffd94a");
+        game.particles.burst(this.x, this.y - 10, "#ffd94a", 12);
+        break;
+      case "shard":
+        p.hasShard = true;
+        AudioSys.sfx.key();
+        game.toast("Ember Shard obtained! It hums like a heartbeat.", "#ffb050");
+        game.particles.burst(this.x, this.y - 10, "#ffb050", 16);
+        break;
+      case "sword":
+        p.swordTier = Math.max(p.swordTier, this.val);
+        AudioSys.sfx.chest();
+        game.toast(`${CFG.SWORDS[this.val].name} equipped — the forge-fires of old still live in this blade.`, "#ff9b3d");
+        game.particles.burst(this.x, this.y - 10, "#ff9b3d", 14);
+        break;
     }
   }
 }
@@ -507,11 +525,12 @@ class Enemy {
     game.player.addXP(c.xp, game);
     // spawn-point monsters return after a while (bosses, summons & night wisps don't)
     if (!this.nightSpawn && this.spawnIdx !== undefined) game.scheduleRespawn(this);
-    // drops
+    // drops — auto-collect: they zip to the hero
     const coins = c.coins[0] + Math.floor(Math.random() * (c.coins[1] - c.coins[0] + 1));
-    for (let i = 0; i < coins; i++) game.pickups.push(new Pickup("coin", this.x, this.y - 6));
-    if (Math.random() < 0.32) game.pickups.push(new Pickup("heart", this.x + 8, this.y - 6));
-    if (Math.random() < 0.08) game.pickups.push(new Pickup("potion", this.x - 8, this.y - 6, 1));
+    const drop = (pk) => { pk.auto = true; game.pickups.push(pk); };
+    for (let i = 0; i < coins; i++) drop(new Pickup("coin", this.x, this.y - 6));
+    if (Math.random() < 0.32) drop(new Pickup("heart", this.x + 8, this.y - 6));
+    if (Math.random() < 0.08) drop(new Pickup("potion", this.x - 8, this.y - 6, 1));
   }
 
   update(dt, game) {
