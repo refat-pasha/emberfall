@@ -6,9 +6,11 @@ Rendered on a chunky pixel grid (half-res buffer + nearest-neighbor upscale) for
 
 ## Play
 
-**Just double-click `index.html`.** That's it.
+**Play online:** <https://refat-pasha.github.io/emberfall/> — no install, any browser.
 
-(Or serve it: `node tools/serve.js` → http://127.0.0.1:8137)
+**Or just double-click `index.html`.** That's it.
+
+(Or serve it locally: `node tools/serve.js` → http://127.0.0.1:8137)
 
 ## Controls
 

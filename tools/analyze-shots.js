@@ -47,6 +47,8 @@ const CHECKS = {
   "37-cinder-beacon.png": { name: "cinder beacon lit", minColors: 40, expect: ["dark", "orange"] },
   "38-frost-beacon.png": { name: "frost beacon lit", minColors: 40, expect: ["bright", "orange"] },
   "39-bounty-tracker.png": { name: "bounty tracker", minColors: 40, expect: ["bright"] },
+  "40-live-pages.png": { name: "live site title", minColors: 40, expect: ["dark", "orange"] },
+  "41-live-playing.png": { name: "live site playfield", minColors: 40, expect: ["green"] },
 };
 
 function classify(r, g, b, stats) {
