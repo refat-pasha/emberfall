@@ -252,8 +252,9 @@ const World = {
     this._rect(g, 14, 28, 6, 2, ".");
     // hall of echoes (room 2)
     this._rect(g, 20, 24, 10, 6, ".");
-    // corridor north
-    this._rect(g, 24, 16, 2, 8, ".");
+    // corridor north (rows 14-23: meets the bone hall's floor at row 13 —
+    // the old rect stopped at row 16 and sealed the upper cavern off)
+    this._rect(g, 24, 14, 2, 10, ".");
     // bone hall (room 3)
     this._rect(g, 16, 6, 10, 8, ".");
     // corridor west to the pit room

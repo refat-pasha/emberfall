@@ -834,6 +834,48 @@ Game.quest.stage = 5;
 ok(Game.shrineTier() === 5, "tier 5 in Roads Beyond freeplay");
 ok(Game.questText().includes("Roads Beyond"), "freeplay quest tracker shows the open road");
 
+section("map connectivity — every goal reachable on foot");
+// Regression for the sealed corridor: the cavern's north passage dead-ended
+// two tiles short of the Bone Hall, cutting off the pit room, the arena and
+// the vault. Teleport-based tests never noticed; a BFS over walkable tiles does.
+function bfsConnected(area, game, startTx, startTy, goalTx, goalTy) {
+  const seen = new Set([startTx + "," + startTy]);
+  const q = [[startTx, startTy]];
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (x === goalTx && y === goalTy) return true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= area.w || ny >= area.h) continue;
+      if (seen.has(nx + "," + ny)) continue;
+      if (World.isSolid(area, nx, ny, game)) continue;
+      seen.add(nx + "," + ny);
+      q.push([nx, ny]);
+    }
+  }
+  return false;
+}
+Game.startNew();
+ok(bfsConnected(Game.area, Game, 14, 30, 40, 7), "overworld: key-chest clearing reachable from the village");
+ok(bfsConnected(Game.area, Game, 14, 30, 58, 10), "overworld: cavern door approach reachable");
+ok(bfsConnected(Game.area, Game, 14, 30, 12, 33), "overworld: farm garden reachable");
+// cavern: entry spawn -> the previously sealed corridor tiles
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+ok(!World.isSolid(Game.area, 24, 15, Game) && !World.isSolid(Game.area, 25, 14, Game), "the corridor's missing junction tiles are carved");
+ok(bfsConnected(Game.area, Game, 8, 30, 24, 15), "cavern: the north corridor's top is reachable on foot");
+ok(bfsConnected(Game.area, Game, 8, 30, 8, 8), "cavern: pit-room treasure reachable on foot");
+ok(bfsConnected(Game.area, Game, 8, 30, 35, 9), "cavern: the Stone Warden's arena reachable on foot");
+Game.flags.bossDead = true;
+ok(bfsConnected(Game.area, Game, 8, 30, 46, 9), "cavern: the vault reachable once the Warden falls");
+// and the whole path actually walks: hold W up the corridor (past the
+// corridor skeleton — enemies slow you, they don't block you)
+Game.flags.bossDead = false;
+Game.enterArea("cavern", "fromOverworld");
+Game.player.x = World.px(24); Game.player.y = World.px(23); // corridor bottom
+press("KeyW"); frames(200); release("KeyW"); // ~3.3s of walking north
+ok(Game.player.y < World.px(16), "walking north through the corridor reaches the Bone Hall");
+
 section("dungeon expansion");
 Game.startNew();
 Game.player.hasKey = true;
