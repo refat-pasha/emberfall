@@ -1,0 +1,7 @@
+# test artifacts
+tools/smoke-report.json
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store

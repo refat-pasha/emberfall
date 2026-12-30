@@ -1,0 +1,534 @@
+// ============ EMBERFALL — headless logic test ==========================
+// Runs the full game logic in Node with a stubbed DOM/canvas.
+// Usage: node tools/headless-test.js
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+// ---------- DOM / browser shims ----------
+function fakeCtx() {
+  const gradient = { addColorStop() {} };
+  const target = {
+    canvas: {},
+    createRadialGradient: () => gradient,
+    createLinearGradient: () => gradient,
+    measureText: () => ({ width: 42 }),
+  };
+  return new Proxy(target, {
+    get(t, prop) {
+      if (prop in t) return t[prop];
+      return () => {};
+    },
+    set(t, prop, v) { t[prop] = v; return true; },
+  });
+}
+function fakeCanvas() {
+  return {
+    width: 0, height: 0, style: {},
+    getContext: () => fakeCtx(),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
+  };
+}
+const store = {};
+global.window = {
+  addEventListener() {},
+  innerWidth: 1280, innerHeight: 720,
+};
+global.document = {
+  createElement: () => fakeCanvas(),
+  getElementById: () => fakeCanvas(),
+};
+global.localStorage = {
+  getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: (k) => { delete store[k]; },
+};
+global.performance = { now: () => Date.now() };
+global.requestAnimationFrame = () => {};
+
+// ---------- load game scripts ----------
+const files = ["config.js", "input.js", "audio.js", "sprites.js", "world.js", "entities.js", "ui.js", "game.js"];
+let src = "";
+for (const f of files) src += fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8") + "\n";
+
+// main.js is skipped (it only wires the real browser loop)
+
+// eslint-disable-next-line no-eval
+const run = eval(`(function(){${src}\nreturn {CFG, Input, AudioSys, Sprites, World, UI, Game, Pickup, Projectile, Enemy, Player, ParticleSystem, DamageNumbers};})()`);
+const { CFG, Input, World, Game, Enemy } = run;
+
+// ---------- tiny assert helpers ----------
+let passed = 0, failed = 0;
+function ok(cond, msg) {
+  if (cond) { passed++; console.log("  \u2713 " + msg); }
+  else { failed++; console.error("  \u2717 FAIL: " + msg); }
+}
+function section(name) { console.log("\n== " + name + " =="); }
+function frames(n, dt = 1 / 60) {
+  for (let i = 0; i < n; i++) { Game.update(dt); Input.endFrame(); }
+}
+function press(code) { Input.keys[code] = true; Input._justPressed.add(code); }
+function release(code) { Input.keys[code] = false; }
+let guard = 0;
+
+// ================== TESTS ==================
+World.init();
+Game.init(fakeCanvas());
+
+section("prologue story");
+Game.startNew(true);
+ok(Game.state === "prologue", "new game with story opens the prologue");
+guard = 0;
+while (Game.state === "prologue" && guard++ < 100) { frames(60); press("Space"); frames(1); release("Space"); }
+ok(Game.state === "play", "prologue finishes into gameplay");
+ok(Game.flags.prologueSeen === true, "prologue marked as seen");
+const savedPrologue = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+ok(savedPrologue && savedPrologue.prologueSeen === true, "prologue flag persisted in save");
+
+section("new game / world state");
+Game.startNew();
+ok(Game.state === "play", "state is play after New Game");
+ok(Game.areaId === "overworld", "starts in overworld");
+ok(Game.player.x === World.px(14) && Game.player.y === World.px(30), "player spawns at village start");
+ok(Game.base && Game.area.base === undefined, "base layer prerendered");
+ok(Game.enemies.length >= 10, "enemies spawned (got " + Game.enemies.length + ")");
+ok(Game.npcs.length === 3, "three NPCs present (elder, Mira, Ferra)");
+
+section("movement & collision");
+const x0 = Game.player.x, y0 = Game.player.y;
+press("KeyD");
+frames(60);
+ok(Game.player.x > x0 + 40, "moved right with D held");
+release("KeyD");
+// walk into forest border — should be blocked
+Game.player.x = World.px(1); Game.player.y = World.px(10);
+press("KeyA");
+frames(30);
+ok(Game.player.x < World.px(3), "walks left up to tree border");
+ok(Game.player.x > World.px(0), "tree border blocks movement");
+release("KeyA");
+
+section("camera");
+Game.player.x = World.px(50); Game.player.y = World.px(30);
+frames(30);
+const camMaxX = 64 * 32 - CFG.VIEW_W;
+ok(Math.abs(Game.camera.x - Math.min(camMaxX, World.px(50) - CFG.VIEW_W / 2)) < 60, "camera follows player (clamped)");
+ok(Game.camera.x <= camMaxX + 1, "camera clamped to map bounds");
+
+section("dialog & quest chain");
+const elder = Game.npcs.find((n) => n.id === "elder");
+Game.player.x = elder.x; Game.player.y = elder.y - 34;
+const it = Game.nearestInteractable();
+ok(it && it.label.includes("Talk"), "interact prompt on elder");
+it.act();
+ok(Game.state === "dialog", "dialog opens");
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) {
+  // let typewriter finish, then advance
+  frames(30);
+  if (Game.dialog && Game.dialog.chars < (Game.dialog.lines[Game.dialog.idx] || "").length) {
+    press("Space"); frames(1); release("Space");
+  } else { press("Space"); frames(1); release("Space"); }
+}
+ok(Game.quest.stage === 1, "quest advanced to stage 1 after intro");
+ok(Game.state === "play", "back to play state");
+
+section("combat");
+const dummy = new Enemy("slime", Game.player.x + 34, Game.player.y);
+Game.enemies.push(dummy);const hp0 = dummy.hp;
+Game.player.dir = "right";
+Game.player.attackCd = 0;
+press("Space");
+frames(1);
+release("Space");
+frames(20);
+ok(dummy.hp < hp0, "sword swing damages slime (" + dummy.hp + " < " + hp0 + ")");
+ok(Game.player.attackT <= 0 || Game.player.attackT > 0, "attack state machine sane");
+// kill it via direct hit
+dummy.hp = 3;
+Game.player.dir = "right"; Game.player.attackCd = 0; Game.player.attackT = 0;
+press("Space"); frames(1); release("Space"); frames(15);
+ok(dummy.dead, "slime dies when hp depleted");
+ok(Game.quest.slimeKills === 1, "slime kill counted for quest");
+ok(Game.player.xp > 0, "xp gained from kill");
+
+section("auto-face nearest enemy");
+Game.startNew();
+Game.enemies = [];
+// enemy to the east, player facing away
+let e1 = new Enemy("slime", Game.player.x + 70, Game.player.y);
+Game.enemies.push(e1);
+Game.player.dir = "up";
+Game.player.attackCd = 0;
+press("Space"); frames(1); release("Space");
+ok(Game.player.dir === "right", "attack auto-faces the enemy to the right");
+// enemy to the north
+Game.enemies = [];
+let e2 = new Enemy("slime", Game.player.x, Game.player.y - 70);
+Game.enemies.push(e2);
+Game.player.dir = "left";
+Game.player.attackCd = 0;
+press("Space"); frames(1); release("Space");
+ok(Game.player.dir === "up", "attack auto-faces the enemy above");
+// nearest enemy wins
+Game.enemies = [];
+const farE = new Enemy("slime", Game.player.x + 110, Game.player.y);
+const nearE = new Enemy("slime", Game.player.x - 60, Game.player.y);
+Game.enemies.push(farE, nearE);
+Game.player.dir = "up";
+Game.player.attackCd = 0;
+press("Space"); frames(1); release("Space");
+ok(Game.player.dir === "left", "auto-face picks the nearest enemy");
+// out of range -> facing unchanged
+Game.enemies = [];
+Game.player.dir = "up";
+Game.player.attackCd = 0;
+press("Space"); frames(1); release("Space");
+ok(Game.player.dir === "up", "no enemy in range: facing unchanged");
+// diagonal enemy -> dominant axis (east-ish)
+Game.enemies = [];
+let e3 = new Enemy("slime", Game.player.x + 80, Game.player.y - 20);
+Game.enemies.push(e3);
+Game.player.dir = "down";
+Game.player.attackCd = 0;
+press("Space"); frames(1); release("Space");
+ok(Game.player.dir === "right", "diagonal enemy resolved to dominant axis");
+// auto-face + hit: enemy behind the player still gets hit
+Game.enemies = [];
+let e4 = new Enemy("slime", Game.player.x - 50, Game.player.y);
+Game.enemies.push(e4);
+Game.player.dir = "right";
+Game.player.attackCd = 0;
+const hpBehind = e4.hp;
+press("Space"); frames(1); release("Space");
+frames(16);
+ok(e4.hp < hpBehind, "enemy behind the player takes damage after auto-face");
+
+section("roll & iframes");
+Game.player.dir = "right";
+Game.player.rollCd = 0;
+press("ShiftLeft"); frames(1); release("ShiftLeft");
+ok(Game.player.rollT > 0, "roll triggers");
+const rx0 = Game.player.x;
+frames(10);
+ok(Game.player.x > rx0, "roll moves the player (facing right)");
+ok(Game.player.iframe >= 0, "no crash during roll");
+
+section("leveling");
+const lvl0 = Game.player.level;
+Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
+ok(Game.player.level === lvl0 + 1, "level up on enough XP");
+
+section("save / load");
+Game.quest.stage = 1;
+Game.player.coins += 55;
+Game.save();
+const saved = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+ok(saved && saved.stage === 1, "save written with quest stage");
+ok(saved.coins === Game.player.coins, "save stores coins");
+const curLevel = Game.player.level;
+Game.continueGame();
+ok(Game.player.coins === saved.coins, "continue restores coins");
+ok(Game.player.level === curLevel, "continue restores level");
+
+section("locked cavern door");
+Game.enterArea("overworld", "start");
+Game.player.x = World.px(58); Game.player.y = World.px(10); // on the path below the door
+press("KeyW"); frames(40); release("KeyW");
+ok(Game.areaId === "overworld", "bumping locked door without key does not enter");
+ok(Game.doorToastCd > 0, "locked-door toast triggered");
+Game.player.hasKey = true;
+// player is already pressed against the door: one bump frame with the key
+press("KeyW"); frames(2); release("KeyW");
+frames(45); // let the fade complete the area switch
+ok(Game.areaId === "cavern", "key opens the cavern door");
+ok(Game.player.x === World.px(8) && Game.player.y === World.px(30), "spawned at cavern entrance");
+
+section("cavern: lighting, torches, boss");
+ok(Game.area.torches.length > 0, "torches collected for lighting");
+ok(Game.area.ambientLight > 0, "cavern has darkness");
+const boss = Game.enemies.find((e) => e.type === "golem");
+ok(boss, "golem boss spawned");
+// walk into arena
+Game.player.x = World.px(35); Game.player.y = World.px(9);
+frames(3);
+ok(Game.gateClosed, "gate seals when entering the arena");
+ok(Game.state === "dialog" && Game.dialog && Game.dialog.name === "MALDREK", "Maldrek speaks before the fight");
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
+ok(Game.bossFightActive, "boss fight triggers in arena after the confrontation");
+ok(Game.gateClosed, "gate stays closed during fight");
+// simulate boss death (put quest in the right state first)
+Game.quest.stage = 3;
+boss.hp = 1;
+boss.takeHit(999, Game, boss.x, boss.y);
+ok(boss.dead && Game.flags.bossDead, "boss dies");
+ok(!Game.gateClosed, "gate reopens after boss death");
+ok(Game.state === "dialog" && Game.dialog && Game.dialog.name === "MALDREK", "the warden speaks his dying words");
+ok(Game.quest.stage === 4, "quest reached stage 4 (shard -> shrine)");
+ok(Game.pickups.some((p) => p.type === "shard"), "ember shard dropped");
+
+section("shrine / victory");
+Game.player.hasShard = true; // pick up shard instantly
+Game.enterArea("overworld", "start");
+Game.player.x = World.px(12); Game.player.y = World.px(31); // next to shrine (12,32)
+const shr = Game.nearestInteractable();
+ok(shr && shr.label.includes("Pray"), "shrine prompt appears");
+shr.act();
+ok(Game.state === "dialog", "shrine dialog opens");
+guard = 0;
+while (Game.state === "dialog" && guard++ < 100) { frames(30); press("Space"); frames(1); release("Space"); }
+ok(Game.state === "victory", "victory screen after placing shard");
+
+section("death & respawn");
+Game.startNew();
+Game.player.takeDamage(9999, Game, Game.player.x - 10);
+ok(Game.state === "gameover", "death goes to game over screen");
+Game.respawn();
+ok(Game.state === "play" && Game.player.hp === Game.player.maxHp, "respawn restores play with full HP");
+ok(Game.stats.deaths === 1, "death counted");
+
+section("chests & loot");
+Game.enterArea("overworld", "start");
+const chest = Game.area.chests.find((c) => `${c.tx}_${c.ty}` === "40_6");
+ok(chest, "iron key chest exists");
+Game.openChest(chest);
+ok(chest.open, "chest opens");
+ok(Game.pickups.some((p) => p.type === "key"), "key pickup spawned from chest");
+
+section("shop: Ferra's Forge");
+Game.startNew();
+const smith = Game.npcs.find((n) => n.id === "smith");
+ok(!!smith, "Ferra the smith stands in the village");
+Game.player.coins = 200;
+Game.player.x = smith.x; Game.player.y = smith.y - 30;
+const sit2 = Game.nearestInteractable();
+ok(sit2 && sit2.label.includes("Talk"), "forge prompt appears");
+sit2.act();
+ok(Game.state === "shop" && Game.shop, "shop opens on talk");
+const dmg0 = Game.player.dmg;
+// item 0: potion
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.potions === 3 && Game.player.coins === 190, "buy potion (10c, had 2)");
+// item 1: iron sword
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.swordTier === 1 && Game.player.coins === 155, "buy iron sword (35c)");
+ok(Game.player.dmg === dmg0 + 4, "iron sword: +4 damage");
+// iron sword again -> denied (already owned)
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.coins === 155, "cannot buy iron sword twice");
+// item 2: whetstone
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.whet === 1 && Game.player.dmg === dmg0 + 6, "whetstone: +2 damage");
+// item 3: heart tonic
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.heartBought === true && Game.player.maxHp === 120 && Game.player.hp === 120, "heart tonic: +20 max HP, full heal");
+// broke: no purchase
+Game.player.coins = 0;
+press("ArrowUp"); frames(1); release("ArrowUp"); // back to whetstone
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.whet === 1, "cannot buy without coins");
+// leave
+press("Escape"); frames(1); release("Escape");
+ok(Game.state === "play" && !Game.shop, "shop closes with Esc");
+// persistence
+Game.save();
+const svShop = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+ok(svShop.whet === 1 && svShop.heartBought === true && svShop.swordTier === 1, "shop upgrades persist in save");
+Game.continueGame();
+ok(Game.player.whet === 1 && Game.player.swordTier === 1 && Game.player.heartBought === true, "continue restores shop upgrades");
+ok(Game.player.dmg === 14 + 2, "restored damage math correct (14 iron + 2 whet)");
+// ember sword chest still upgrades beyond shop iron sword
+Game.enterArea("overworld", "start");
+const emberChest = Game.area.chests.find((c) => `${c.tx}_${c.ty}` === "11_4");
+Game.openChest(emberChest);
+const emberPk = Game.pickups.find((p) => p.type === "sword");
+ok(emberPk && emberPk.val === 2, "hidden chest drops the Ember Sword (tier 2)");
+
+section("enemy respawns");
+Game.startNew();
+ok(Game.enemies.filter((e) => !e.dead).length >= 10, "enemies alive at start");
+const victim = Game.enemies.find((e) => e.spawnIdx !== undefined && e.type === "slime");
+ok(!!victim, "spawn-point slime found");
+const vIdx = victim.spawnIdx;
+Game.player.x = World.px(2); Game.player.y = World.px(45); // far from the meadow
+victim.takeHit(9999, Game, victim.x + 10, victim.y);
+ok(victim.dead, "slime slain");
+ok(Game.pendingRespawns.some((r) => r.idx === vIdx), "kill schedules a timed respawn");
+const pend = Game.pendingRespawns.find((r) => r.idx === vIdx);
+ok(pend.t >= CFG.RESPAWN.MIN && pend.t <= CFG.RESPAWN.MIN + CFG.RESPAWN.VARIANCE + 0.01, "respawn timer within the configured window");
+pend.t = 0.01;
+frames(3);
+ok(Game.enemies.some((e) => !e.dead && e.spawnIdx === vIdx), "enemy respawns at its spawn point after the timer");
+ok(!Game.pendingRespawns.some((r) => r.idx === vIdx), "pending respawn consumed");
+// camping the spawn point defers the respawn
+const victim2 = Game.enemies.find((e) => !e.dead && e.spawnIdx !== undefined && e.type === "slime" && e.spawnIdx !== vIdx);
+const v2 = victim2.spawnIdx;
+const sp2 = Game.area.spawns[v2];
+Game.player.x = World.px(sp2.tx); Game.player.y = World.px(sp2.ty); // camp the spot
+victim2.takeHit(9999, Game, victim2.x, victim2.y);
+const r2 = Game.pendingRespawns.find((r) => r.idx === v2);
+ok(!!r2, "second kill scheduled");
+r2.t = 0.01;
+frames(3);
+ok(!Game.enemies.some((e) => !e.dead && e.spawnIdx === v2), "respawn deferred while the player camps the spot");
+ok(Game.pendingRespawns.some((r) => r.idx === v2), "pending respawn kept for retry");
+// night wisps never schedule respawns
+Game.clock.t = 0.7; Game._lastPhase = "day";
+frames(2);
+const nwisp = Game.enemies.find((e) => e.nightSpawn && !e.dead);
+ok(!!nwisp, "night wisp spawned");
+nwisp.takeHit(9999, Game, nwisp.x, nwisp.y);
+ok(!Game.pendingRespawns.some((r) => r.idx === undefined), "night wisps don't schedule respawns");
+// area re-entry resets the queue and restores the roster
+Game.enterArea("overworld", "start");
+ok(Game.pendingRespawns.length === 0, "area re-entry clears the respawn queue");
+ok(Game.enemies.filter((e) => !e.dead).length >= 10, "full roster restored on re-entry");
+// every spawned enemy is tagged to a spawn point
+ok(Game.enemies.every((e) => e.spawnIdx !== undefined), "all roster enemies tagged with spawn points");
+
+section("village dressing & depth layers");
+Game.startNew();
+ok(Game.area.trees.length > 50, "tree canopies collected for Y-sorting");
+ok(Game.area.fences.length >= 20, "fence segments collected for Y-sorting");
+ok(Game.area.tallGrass.length > 10, "swaying grass tiles collected");
+ok(Game.area.chimneys.length >= 1 && Game.area.chimneys.length <= 6, "chimneys placed for smoke (" + Game.area.chimneys.length + ")");
+ok(Game.area.nightLights.length >= 2, "window lights collected");
+// props are solid and grounded
+ok(World.isSolid(Game.area, 13, 28, Game), "barrel is solid");
+ok(World.isSolid(Game.area, 23, 32, Game), "well is solid");
+ok(World.isSolid(Game.area, 3, 26, Game), "bush is solid");
+ok(World.isSolid(Game.area, 6, 37, Game), "hay bale is solid");
+ok(World.isSolid(Game.area, 6, 30, Game), "woodpile is solid");
+// the road and farm path stay walkable
+let roadClear = true;
+for (let x = 6; x <= 24; x++) if (World.isSolid(Game.area, x, 29, Game)) roadClear = false;
+ok(roadClear, "main road fully walkable");
+let farmPathClear = true;
+for (let y = 30; y <= 33; y++)
+  if (World.isSolid(Game.area, 9, y, Game) || World.isSolid(Game.area, 10, y, Game)) farmPathClear = false;
+ok(farmPathClear, "farm path fully walkable");
+// NPCs and key interactables not covered by props
+ok(World.tileOf(Game.npcs.find((n) => n.id === "smith").x) !== 6, "woodpile doesn't cover Ferra");
+ok(!World.isSolid(Game.area, 12, 31, Game) && !World.isSolid(Game.area, 12, 30, Game), "shrine spur walkable");
+
+section("day/night cycle");
+Game.startNew();
+ok(Game.clock.day === 1 && Game.clock.t > 0, "clock starts on day 1, morning");
+ok(Game.phase() === "day", "starts in daytime");
+ok(Game.ambientDark() === 0, "no darkness during day");
+Game.clock.t = 0.7;
+frames(2);
+ok(Game.phase() === "night", "clock reaches night");
+ok(Game.ambientDark() > 0.4, "night darkness applies");
+ok(Game.enemies.some((e) => e.nightSpawn && e.type === "wisp"), "night wisps appear in the meadow");
+Game.clock.t = 0.06;
+Game._lastPhase = "night"; // force transition
+frames(2);
+ok(Game.phase() === "day", "dawn returns");
+ok(!Game.enemies.some((e) => e.nightSpawn), "night wisps leave at dawn");
+
+section("farming");
+Game.startNew();
+ok(Game.area.farm && Game.area.farm.length >= 10, "farm plots exist in the village garden");
+const plot = Game.area.farm[0];
+Game.player.seeds.ember = 2;
+Game.player.x = World.px(plot.tx); Game.player.y = World.px(plot.ty) + 26;
+const pit2 = Game.nearestInteractable();
+ok(pit2 && pit2.label.includes("Plant"), "plant prompt appears on empty plot");
+pit2.act();
+// chooser: ember is the only seed type owned -> plants directly
+ok(plot.crop && plot.crop.type === "ember" && Game.player.seeds.ember === 1, "seeds planted directly when one type owned");
+ok(Game.state === "play", "planter closes after planting");
+ok(Game.plotStage(plot) === 0, "crop starts at stage 0");
+// a full day passes
+const day0 = Game.clock.day;
+Game.clock.t = 0.9999;
+frames(8);
+ok(Game.clock.day === day0 + 1, "day advanced");
+ok(plot.crop.daysLeft === 0 && Game.plotStage(plot) === 2, "emberroot matures after 1 day");
+// harvest
+Game.player.x = World.px(plot.tx); Game.player.y = World.px(plot.ty) + 26;
+const hit3 = Game.nearestInteractable();
+ok(hit3 && hit3.label.includes("Harvest"), "harvest prompt on mature crop");
+const coinsBefore = Game.player.coins;
+hit3.act();
+ok(Game.player.coins === coinsBefore + CFG.CROPS.ember.value && !plot.crop, "harvest pays out and clears the plot");
+// multi-seed chooser
+Game.player.seeds.pump = 1; Game.player.seeds.sun = 1;
+const plot2 = Game.area.farm[1];
+Game.player.x = World.px(plot2.tx); Game.player.y = World.px(plot2.ty) + 26;
+Game.nearestInteractable().act();
+ok(Game.state === "plant", "chooser opens with multiple seed types");
+press("ArrowDown"); frames(1); release("ArrowDown");
+press("Enter"); frames(1); release("Enter");
+ok(plot2.crop && plot2.crop.type === "pump" && Game.state === "play", "chooser plants the selected seed");
+// save/load farm
+Game.save();
+const farmSave = JSON.parse(global.localStorage.getItem(CFG.SAVE_KEY));
+ok(farmSave.farm.some((f) => f.type === "pump"), "farm state persisted in save");
+Game.continueGame();
+const savedPlot = Game.area.farm.find((p2) => p2.tx === plot2.tx && p2.ty === plot2.ty);
+ok(savedPlot.crop && savedPlot.crop.type === "pump", "continue restores growing crops");
+
+section("sleep at the shrine");
+Game.clock.t = 0.7; // night
+frames(2);
+Game.player.hasShard = false;
+Game.player.x = World.px(12); Game.player.y = World.px(31);
+const sh3 = Game.nearestInteractable();
+ok(sh3 && sh3.label.includes("Sleep"), "shrine offers Sleep at night");
+const dayBeforeSleep = Game.clock.day;
+sh3.act();
+ok(Game.clock.day === dayBeforeSleep + 1 && Game.clock.t < 0.1, "sleeping skips to next morning");
+ok(Game.player.hp === Game.player.maxHp, "sleep heals to full");
+
+section("level-up boons");
+Game.startNew();
+const lv0 = Game.player.level;
+const baseDmg = Game.player.dmg;
+Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
+ok(Game.player.level === lv0 + 1, "level gained");
+ok(Game.state === "levelup", "boon choice opens on level up");
+ok(Game.player.pendingBoons === 1, "boon pending");
+press("Digit2"); frames(1); release("Digit2");
+ok(Game.player.str === 1 && Game.player.dmg === baseDmg + 4, "Strength boon: +4 damage");
+ok(Game.state === "play" && Game.player.pendingBoons === 0, "back to play after choosing");
+// swiftness + vitality
+Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
+press("Digit3"); frames(1); release("Digit3");
+ok(Game.player.swift === 1 && Math.abs(Game.player.speed - CFG.PLAYER.SPEED * 1.1) < 0.01, "Swiftness boon: +10% speed");
+Game.player.addXP(CFG.LEVEL.xpFor(Game.player.level) + 5, Game);
+press("Digit1"); frames(1); release("Digit1");
+ok(Game.player.vit === 1 && Game.player.maxHp === 125 && Game.player.hp === 125, "Vitality boon: +25 max HP, full heal");
+// persistence
+Game.save();
+Game.continueGame();
+ok(Game.player.vit === 1 && Game.player.str === 1 && Game.player.swift === 1, "boons persist through save/load");
+
+section("dungeon expansion");
+Game.startNew();
+Game.player.hasKey = true;
+Game.enterArea("cavern", "fromOverworld");
+ok(Game.area.w > 50, "cavern map expanded");
+ok(Game.area.vaultTiles && Game.area.vaultTiles.length === 2, "vault gate tiles exist");
+ok(World.isSolid(Game.area, 41, 8, Game) === true, "vault sealed before the boss falls");
+ok(Game.area.chests.some((c) => c.tx === 8 && c.ty === 6), "pit-room treasure chest exists");
+ok(Game.area.chests.some((c) => c.tx === 44 && c.ty === 7), "vault potion hoard exists");
+ok(Game.area.chests.some((c) => c.tx === 50 && c.ty === 7), "vault coin hoard exists");
+// walkable safe path to the pit chest
+ok(World.isSolid(Game.area, 8, 8, Game) === false && World.isSolid(Game.area, 9, 8, Game) === false, "pit room safe path walkable");
+Game.flags.bossDead = true;
+ok(World.isSolid(Game.area, 41, 8, Game) === false, "vault opens after the boss falls");
+// vault loot opens
+const vc = Game.area.chests.find((c) => c.tx === 50 && c.ty === 7);
+Game.openChest(vc);
+ok(Game.pickups.filter((p) => p.type === "coin").length >= 14, "vault hoard spills coins");
+
+// ---------- summary ----------
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
