@@ -48,7 +48,7 @@ const UI = {
     const p = game.player;
 
     // --- HP / level panel (top-left) ---
-    const ph = p.hasShard ? 114 : 94;
+    const ph = (p.hasShard ? 114 : 94) + 14; // one extra line for activities
     this.panel(ctx, 12, 12, 232, ph);
     ctx.textAlign = "left";
     // level badge
@@ -141,6 +141,21 @@ const UI = {
     if (p.seedCount > 0) {
       ctx.fillStyle = "#a8a090";
       ctx.fillText(`seeds ${p.seedCount}`, 210, resY);
+    }
+    // activity pouch: creel, berries, and the dawn meal buff
+    const actY = resY + 14;
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#9fe0ff";
+    ctx.fillText(`Fish ${p.fish}`, 72, actY);
+    ctx.fillStyle = "#d8405a";
+    ctx.fillText(`Berries ${p.berries}`, 124, actY);
+    if (p.meal) {
+      const bits = [];
+      if (p.meal.atk) bits.push(`+${p.meal.atk} ATK`);
+      if (p.meal.spd) bits.push(`+${Math.round(p.meal.spd * 100)}% SPD`);
+      if (p.meal.hp) bits.push(`+${p.meal.hp} HP`);
+      ctx.fillStyle = "#ffe27a";
+      ctx.fillText(bits.join(" "), 208, actY);
     }
     if (p.temper > 0) {
       ctx.fillStyle = "#b89aff";
@@ -889,6 +904,117 @@ const UI = {
     ctx.font = `13px ${this.font}`;
     ctx.fillStyle = "#a8a090";
     ctx.fillText("↑↓ charter      G / Esc — close", CFG.VIEW_W / 2, y + h - 14);
+    ctx.textAlign = "left";
+  },
+
+  // ---------- fishing (water interact) ----------
+  fishingPanel(ctx, game) {
+    const f = game.fishing;
+    if (!f) return;
+    const w = 520, h = 132;
+    const x = (CFG.VIEW_W - w) / 2, y = CFG.VIEW_H - h - 70;
+    this.panel(ctx, x, y, w, h, { accent: "#9fe0ff" });
+    ctx.textAlign = "center";
+    ctx.font = `bold 18px ${this.font}`;
+    ctx.fillStyle = "#dff2ff";
+    const t = game.time;
+    if (f.phase === "wait") {
+      ctx.fillText("WAITING FOR A BITE...", CFG.VIEW_W / 2, y + 34);
+      // bobbing float
+      const bob = Math.sin(t * 3) * 3;
+      ctx.fillStyle = "#e8ecef";
+      ctx.beginPath(); ctx.arc(CFG.VIEW_W / 2, y + 70 + bob, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = "#c8503c";
+      ctx.fillRect(CFG.VIEW_W / 2 - 5, y + 64 + bob, 10, 3);
+      ctx.fillStyle = "rgba(159,224,255,0.4)";
+      ctx.beginPath(); ctx.arc(CFG.VIEW_W / 2, y + 70 + bob, 12, 0, 7); ctx.fill();
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#8a9aa8";
+      ctx.fillText("E — cast      Esc — reel in", CFG.VIEW_W / 2, y + h - 14);
+      return;
+    }
+    // the bite: strike inside the green zone
+    ctx.fillText("STRIKE!", CFG.VIEW_W / 2, y + 28);
+    const bx = x + 34, by = y + 48, bw = w - 68, bh = 24;
+    ctx.fillStyle = "rgba(10,14,22,0.9)";
+    ctx.fillRect(bx, by, bw, bh);
+    // strike zone
+    const zx = bx + f.zoneStart * bw, zw = f.zoneW * bw;
+    ctx.fillStyle = "rgba(120,220,140,0.55)";
+    ctx.fillRect(zx, by, zw, bh);
+    ctx.strokeStyle = "#7adc8c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(zx + 1, by + 1, Math.max(1, zw - 2), bh - 2);
+    // needle
+    const nx = bx + f.pos * bw;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(nx, by - 6); ctx.lineTo(nx, by + bh + 6); ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(nx, by - 8, 3, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#ffe9b0";
+    ctx.fillText("SPACE / ENTER — strike", CFG.VIEW_W / 2, y + h - 16);
+    ctx.textAlign = "left";
+  },
+
+  // ---------- cooking (campfire) ----------
+  cookMenu(ctx, game) {
+    ctx.fillStyle = "rgba(8,6,12,0.66)";
+    ctx.fillRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
+    const p = game.player;
+    const w = 620, h = 340;
+    const x = (CFG.VIEW_W - w) / 2, y = (CFG.VIEW_H - h) / 2;
+    this.panel(ctx, x, y, w, h, { accent: "#ff9b5a" });
+    ctx.textAlign = "left";
+    ctx.font = `bold 21px ${this.font}`;
+    ctx.fillStyle = "#ffe9b0";
+    ctx.fillText("THE CAMPFIRE", x + 22, y + 32);
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
+    ctx.textAlign = "right";
+    ctx.fillText(`Fish ${p.fish}   Berries ${p.berries}   Emberroot ${p.crops.ember || 0}   Pumpkin ${p.crops.pump || 0}   Sunflower ${p.crops.sun || 0}`, x + w - 22, y + 32);
+    ctx.textAlign = "left";
+
+    let ry = y + 48;
+    for (let i = 0; i < Content.RECIPES.length; i++) {
+      const r = Content.RECIPES[i];
+      const sel = game.cook && game.cook.sel === i;
+      const canCook = Object.keys(r.need).every((k) => game.ingredientCount(k) >= r.need[k]);
+      ctx.fillStyle = sel ? "rgba(255,155,90,0.10)" : "rgba(255,255,255,0.02)";
+      ctx.fillRect(x + 14, ry, w - 28, 76);
+      if (sel) { ctx.strokeStyle = "#ff9b5a"; ctx.lineWidth = 2; ctx.strokeRect(x + 14.5, ry + 0.5, w - 29, 75); }
+      ctx.font = `bold 16px ${this.font}`;
+      ctx.fillStyle = canCook ? "#ffe9b0" : "#9a9284";
+      ctx.fillText(r.name, x + 30, ry + 24);
+      ctx.font = `13px ${this.font}`;
+      ctx.fillStyle = "#a8a090";
+      ctx.fillText(r.desc, x + 30, ry + 44);
+      // ingredient list
+      let ix = x + 30;
+      ctx.font = `13px ${this.font}`;
+      for (const k of Object.keys(r.need)) {
+        const have = game.ingredientCount(k);
+        const ok = have >= r.need[k];
+        ctx.fillStyle = ok ? "#9fe86a" : "#c07868";
+        const label = `${k} ${have}/${r.need[k]}`;
+        ctx.fillText(label, ix, ry + 64);
+        ix += ctx.measureText(label).width + 18;
+      }
+      ctx.textAlign = "right";
+      ctx.font = `bold 13px ${this.font}`;
+      ctx.fillStyle = canCook ? "#9fe0c8" : "#7a7264";
+      ctx.fillText(canCook ? "READY — Enter" : "missing", x + w - 30, ry + 24);
+      ctx.textAlign = "left";
+      ry += 84;
+    }
+    ctx.textAlign = "center";
+    ctx.font = `13px ${this.font}`;
+    ctx.fillStyle = "#a8a090";
+    ctx.fillText("↑↓ recipe      Enter — cook      E / Esc — leave", CFG.VIEW_W / 2, y + h - 16);
     ctx.textAlign = "left";
   },
 

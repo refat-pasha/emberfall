@@ -296,6 +296,11 @@ class Player {
     this.armor = null;        // { id, name, dr }
     this.bag = [];            // backpack of gear items
     this.seeds = { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
+    this.crops = { dewleaf: 0, ember: 0, pump: 0, sun: 0 }; // harvested produce (cooking)
+    this.fish = 0;          // fish in the creel (cooking)
+    this.caught = {};       // species -> count (fishing log)
+    this.berries = 0;       // foraged berries
+    this.meal = null;       // dawn-long cooking buff { id, atk, spd, hp }
     this.hasKey = false;
     this.hasShard = false;
 
@@ -317,10 +322,13 @@ class Player {
     return base
       + this.whet * CFG.SHOP.WHET_BONUS
       + this.temper * CFG.TEMPER.dmgPerTemper
-      + (this.level - 1) * CFG.LEVEL.autoDmg;
+      + (this.level - 1) * CFG.LEVEL.autoDmg
+      + (this.meal && this.meal.atk ? this.meal.atk : 0);
   }
   get dr() { return this.armor ? this.armor.dr : 0; }
-  get speedFactor() { return 1 + Math.min(0.2, this.boots * CFG.BOOTS.BONUS); }
+  get speedFactor() {
+    return 1 + Math.min(0.2, this.boots * CFG.BOOTS.BONUS) + (this.meal && this.meal.spd ? this.meal.spd : 0);
+  }
   get speed() { return CFG.PLAYER.SPEED * this.speedFactor; }
   get cropValueMult() { return 1 + this.attune * CFG.ATTUNE.valueBonus; }
   get seedCount() { return this.seeds.dewleaf + this.seeds.ember + this.seeds.pump + this.seeds.sun; }

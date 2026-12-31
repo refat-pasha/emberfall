@@ -200,6 +200,42 @@ between bow and blade freely.
 carry bows, brutes wear mail); the moor's camp chests hold a guaranteed Yew Bow and a
 Moor Iron Mail.
 
+## Activities
+
+Beyond fighting and farming, the valley keeps a full day's work:
+
+### Fishing (press E at water)
+Stand by any water — pond, tarn, lake, marsh pool or the frozen mere — and press **E** to cast.
+Wait for the bite (the float bobs and the line snaps taut), then **strike with Space/Enter** while
+the sweeping needle is inside the green zone. Rarer fish have a **narrower zone and a faster
+needle**:
+
+| Water | Catch |
+|---|---|
+| Valley ponds & lakes | Bluegill 8c · Pond Carp 14c · Silverfin 20c · **Moon Carp 42c** · *(occasionally an Old Boot)* |
+| Duskmoor Marsh | Mud Darter 12c · Bog Eel 24c · Lantern Carp 40c |
+| Frostmere (ice fishing) | Frost Char 18c · Iron Pike 30c · **Iceglass Eel 52c** |
+
+Every catch pays coins **and** lands in your creel (the HUD shows `Fish n`), and species are
+logged in your fishing count. Crops now also keep a share for the pot.
+
+### Cooking (press E at the campfire)
+The **campfire by the garden** (16,36) cooks crops + fish + berries into dawn-long buffs —
+each meal also heals you full:
+
+| Meal | Needs | Buff until dawn |
+|---|---|---|
+| Emberroot Stew | 2 Emberroot + 1 fish | +3 ATK |
+| Pumpkin Pie | 1 Pumpkin + 2 berries | +25 max HP |
+| Sunfish Skewer | 1 Sunflower + 1 fish | +15% speed |
+
+One meal at a time; the buff (and any max-HP bonus) fades at dawn.
+
+### Foraging (press E at berry bushes)
+Wild **berry bushes** dot every region — 14 of them. Each gives 2–3 berries
+(+4c) and **ripens again with the dawn**, so a full day's loop is farm — fish —
+forage — cook — hunt.
+
 ## Goal charters (G)
 
 Every level carries a **three-tier goal ladder**, shown in the charters panel (press G) and
@@ -240,6 +276,7 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - Real-time sword combat: swing arcs with auto-face aim assist, knockback, damage numbers, screen shake, hit sparks
 - **Ranged combat**: bows (fast arrows) and wands (heavy bolts) fire along your facing — with their own projectile sprites, trails and night-time glow
 - **Backpack & gear system**: weapons in three families (sword/bow/wand) with tier ladders, armor with flat damage reduction, drops from moor vermin, gear chests, and starter gear at the forge — all saved
+- **Fishing, cooking & foraging**: a timing-based fishing minigame with 12 fish across three waters, a campfire that turns crops/fish/berries into dawn buffs, and daily-ripening berry bushes — all with a creel/pantry inventory in the HUD
 - **A doubled valley**: the overworld grew 64⨯48 → **96⨯64** with two new regions — the **Ashen Highlands** (boulder fields, a tarn, wildwood) east and the **Long Shore** (a reed-lined lake road) south, each with new trails, signposts and caches
 - **More enemies everywhere**: 44 monsters now roam the valley (up from 18) and every biome fields more — 12 boglings / 6 stalkers / 5 brutes in the moor, 7 cinderlings / 4 hounds / 3 flamecallers in the pass, 7 frostlings / 4 rime hounds / 3 iceweavers in the hollow
 - **Duskling swarm**: a new fast, fragile enemy that hunts in packs across the highlands and the shore
@@ -293,7 +330,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 413 game-logic assertions, no browser needed
+node tools/headless-test.js        # 445 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js

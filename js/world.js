@@ -66,6 +66,8 @@ const World = {
     area.lavaTiles = [];    // cinderfall molten pools (night glow)
     area.crystalTiles = []; // ember shard clusters (night glow)
     area.beacons = [];      // relightable lattice braziers (Chapter Two)
+    area.berries = [];      // foraged berry bushes (ripen daily)
+    area.campfires = [];    // cooking fires
     for (let y = 0; y < area.h; y++) {
       for (let x = 0; x < area.w; x++) {
         const ch = area.map[y][x];
@@ -79,6 +81,8 @@ const World = {
         if (ch === "H") (area.homeGates = area.homeGates || []).push({ tx: x, ty: y });
         if (ch === "%") area.lavaTiles.push({ tx: x, ty: y });
         if (ch === "z") area.beacons.push({ tx: x, ty: y });
+        if (ch === "v") area.berries.push({ tx: x, ty: y });
+        if (ch === "k") area.campfires.push({ tx: x, ty: y });
         if (ch === "&") area.crystalTiles.push({ tx: x, ty: y });
         if (ch === "V") area.vaultTiles.push({ tx: x, ty: y });
         if (ch === "f") area.shrine = { tx: x, ty: y };
@@ -259,6 +263,11 @@ const World = {
     this._set(g, 13, 35, "y");
     this._set(g, 25, 33, "b");  // meadow-edge bush
 
+    // the campfire by the garden — where meals are cooked
+    this._set(g, 16, 36, "k");
+    // wild berry bushes scattered across the valley
+    for (const [x, y] of [[20, 17], [33, 24], [44, 40], [25, 36], [58, 16], [66, 30], [79, 12], [30, 58], [56, 58], [72, 44], [88, 20]]) this._set(g, x, y, "v");
+
     // hidden chest
     this._set(g, 11, 4, "c");
 
@@ -270,6 +279,7 @@ const World = {
       map: g,
       music: "overworld",
       ambientLight: 0,
+      fish: "valley",
       spawns: [
         // meadow slimes
         { type: "slime", tx: 32, ty: 30 }, { type: "slime", tx: 36, ty: 34 },
@@ -515,6 +525,7 @@ const World = {
       map: g,
       music: "cavern",
       ambientLight: 0.62,
+      fish: "moor",
       spawns: [
         { type: "bogling", tx: 12, ty: 10 }, { type: "bogling", tx: 26, ty: 8 },
         { type: "bogling", tx: 8, ty: 20 },  { type: "bogling", tx: 30, ty: 18 },
@@ -610,6 +621,9 @@ const World = {
     this._set(g, 34, 25, "c");
     this._set(g, 50, 34, "c");
     this._set(g, 40, 32, "s");
+
+    // mire berries
+    for (const [x, y] of [[47, 16], [54, 22], [49, 28]]) this._set(g, x, y, "v");
 
     // the Cinder Beacon — dead brazier waiting for Chapter Two
     this._set(g, 26, 30, "z");
@@ -721,6 +735,9 @@ const World = {
     this._set(g, 52, 40, "c");
     this._set(g, 42, 33, "s");
 
+    // frost berries
+    for (const [x, y] of [[46, 12], [53, 22], [47, 36]]) this._set(g, x, y, "v");
+
     // the Frostmere Beacon — sealed under hoarfrost until the Rimemaul falls
     this._set(g, 32, 30, "z");
     this._set(g, 30, 31, "s");
@@ -733,6 +750,7 @@ const World = {
       map: g,
       music: "overworld",
       ambientLight: 0.2,
+      fish: "frostmere",
       spawns: [
         { type: "frostling", tx: 12, ty: 8 }, { type: "frostling", tx: 26, ty: 10 },
         { type: "frostling", tx: 21, ty: 20 }, { type: "frostling", tx: 15, ty: 29 },
@@ -769,7 +787,7 @@ const World = {
 
   // ---------------------------------------------------------- solidity
   SOLID: new Set(["#", "o", "~", "t", "p", "h", "d", "s", "f", "c", "L", "F", "b", "B", "X", "W", "y", "P",
-                  "%", "^", "&", "@", "z"]),  // lava, basalt, ember crystals, frost rock, braziers
+                  "%", "^", "&", "@", "z", "v", "k"]),  // lava, basalt, crystals, frost rock, braziers, bushes, campfires
 
   isSolid(area, tx, ty, game) {
     if (tx < 0 || ty < 0 || tx >= area.w || ty >= area.h) return true;
@@ -917,7 +935,7 @@ const World = {
       "V": "#c85a30", "F": "#a5824f", "M": "#6b4a2e",
       "b": "#3d7c30", "B": "#8a6a42", "X": "#a5773f", "W": "#7d828d",
       "y": "#d8b64a", "P": "#6b4a2a", "N": "#7af2dc", "u": "#5a5240",
-      "K": "#ff7a3a", "R": "#9fd8f0", "Q": "#ffd08a", "z": "#ffb050",
+      "K": "#ff7a3a", "R": "#9fd8f0", "Q": "#ffd08a", "z": "#ffb050", "v": "#7ac86a", "k": "#ff8a3a",
       "_": "#3a3330", "%": "#ff6a2a", "^": "#241f26", "&": "#ffb050",
       "*": "#e8eef6", "i": "#b8d8ec", "@": "#7a8a9a",
     };

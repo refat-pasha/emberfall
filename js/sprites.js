@@ -161,6 +161,47 @@ const Sprites = {
       return;
     }
 
+    if (ch === "v") { // berry bush — leaves baked; berries drawn live
+      this.floorUnder(ctx, ch, px, py, theme, r1);
+      // leafy clump
+      ctx.fillStyle = "#2f5a28";
+      ctx.beginPath(); ctx.ellipse(px + 16, py + 20, 13, 9, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#3f7233";
+      ctx.beginPath(); ctx.ellipse(px + 13, py + 16, 8, 6, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(px + 22, py + 18, 7, 5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "rgba(190,235,150,0.35)";
+      ctx.beginPath(); ctx.arc(px + 11, py + 13, 2.2, 0, 7); ctx.fill();
+      // twiggy base
+      ctx.strokeStyle = "#5a4630";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + 16, py + 26); ctx.lineTo(px + 15, py + 31);
+      ctx.moveTo(px + 19, py + 26); ctx.lineTo(px + 21, py + 31);
+      ctx.stroke();
+      return;
+    }
+
+    if (ch === "k") { // campfire — ring of stones + logs, flame drawn live
+      this.floorUnder(ctx, ch, px, py, theme, r1);
+      ctx.fillStyle = "#5a5560";
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(px + 16 + Math.cos(a) * 12, py + 22 + Math.sin(a) * 7, 3.4, 2.6, a, 0, 7);
+        ctx.fill();
+      }
+      // crossed logs
+      ctx.strokeStyle = "#6b4a2a";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(px + 8, py + 22); ctx.lineTo(px + 24, py + 18); ctx.stroke();
+      ctx.strokeStyle = "#553a20";
+      ctx.beginPath(); ctx.moveTo(px + 9, py + 18); ctx.lineTo(px + 23, py + 23); ctx.stroke();
+      // char
+      ctx.fillStyle = "#241a14";
+      ctx.beginPath(); ctx.ellipse(px + 16, py + 21, 6, 3.4, 0, 0, 7); ctx.fill();
+      return;
+    }
+
     if (ch === "z") { // lattice brazier — stone bowl, flame drawn live
       this.floorUnder(ctx, ch, px, py, theme, r1);
       // pedestal
@@ -1268,6 +1309,45 @@ const Sprites = {
     ctx.beginPath();
     ctx.ellipse(x + w * 0.6, y + h * 0.3, w * 0.6, h * 0.7, 0, 0, 7);
     ctx.fill();
+  },
+
+  bushBerries(ctx, x, y, t, ripe) {
+    if (!ripe) return;
+    const bob = Math.sin(t * 2 + x) * 0.6;
+    ctx.fillStyle = "#d8405a";
+    for (const [dx, dy] of [[-6, -4], [2, -6], [6, 1], [-2, 2], [-8, 3]]) {
+      ctx.beginPath(); ctx.arc(x + 16 + dx, y + 17 + dy + bob, 2.2, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,200,200,0.55)";
+    ctx.beginPath(); ctx.arc(x + 12.4, y + 12 + bob, 0.9, 0, 7); ctx.fill();
+  },
+
+  campFlame(ctx, x, y, t) {
+    const bx = x + 16, by = y + 18;
+    const f = Math.sin(t * 11) * 0.5 + Math.sin(t * 17) * 0.3;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(bx, by - 4, 1, bx, by - 4, 20);
+    g.addColorStop(0, "rgba(255,170,80,0.5)");
+    g.addColorStop(1, "rgba(255,90,40,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(bx, by - 4, 20, 0, 7); ctx.fill();
+    ctx.restore();
+    const layers = [["#ff5a1a", 5.5, 13], ["#ffa63a", 3.8, 9], ["#ffe6a0", 2, 5]];
+    for (const [col, w, hgt] of layers) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(bx - w, by);
+      ctx.quadraticCurveTo(bx - w * 0.4, by - hgt * 0.7, bx + f * 1.6, by - hgt);
+      ctx.quadraticCurveTo(bx + w * 0.5, by - hgt * 0.6, bx + w, by);
+      ctx.closePath(); ctx.fill();
+    }
+    // sparks
+    for (let i = 0; i < 2; i++) {
+      const ph = ((t * 1.4 + i * 0.5) % 1);
+      ctx.fillStyle = `rgba(255,190,110,${0.8 * (1 - ph)})`;
+      ctx.fillRect(bx + Math.sin(t * 4 + i * 3) * 3, by - 6 - ph * 16, 1.5, 1.5);
+    }
   },
 
   // lattice brazier flame — lit: a living fire; unlit: a cold smolder

@@ -219,6 +219,40 @@ const Content = {
   // ------------------------------------------------------------------
   // ENEMIES — chapter-tagged. New chapters append enemy records here.
   // ------------------------------------------------------------------
+  // ACTIVITIES — fishing tables and cooking recipes.
+  // Fishing: each area names a table; rarer fish have a smaller strike
+  // zone and a faster needle. Cooking: crops + fish + berries become
+  // dawn-long buffs served at the village campfire.
+  // ------------------------------------------------------------------
+  FISH: {
+    valley: [
+      { id: "bluegill", name: "Bluegill",     value: 8,  zone: 0.30, speed: 0.9, rarity: 40 },
+      { id: "carp",     name: "Pond Carp",    value: 14, zone: 0.24, speed: 1.1, rarity: 32 },
+      { id: "silverfin", name: "Silverfin",   value: 20, zone: 0.19, speed: 1.3, rarity: 18 },
+      { id: "mooncarp", name: "Moon Carp",    value: 42, zone: 0.12, speed: 1.6, rarity: 6 },
+      { id: "boot",     name: "Old Boot",     value: 1,  zone: 0.34, speed: 0.8, rarity: 4 },
+    ],
+    moor: [
+      { id: "mudfish",  name: "Mud Darter",   value: 12, zone: 0.28, speed: 0.95, rarity: 40 },
+      { id: "bogeel",   name: "Bog Eel",      value: 24, zone: 0.18, speed: 1.35, rarity: 24 },
+      { id: "lantern",  name: "Lantern Carp", value: 40, zone: 0.13, speed: 1.55, rarity: 10 },
+      { id: "boot",     name: "Old Boot",     value: 1,  zone: 0.34, speed: 0.8, rarity: 6 },
+    ],
+    frostmere: [
+      { id: "char",     name: "Frost Char",   value: 18, zone: 0.26, speed: 1.0, rarity: 38 },
+      { id: "pike",     name: "Iron Pike",    value: 30, zone: 0.17, speed: 1.45, rarity: 20 },
+      { id: "iceglass", name: "Iceglass Eel", value: 52, zone: 0.11, speed: 1.7, rarity: 7 },
+      { id: "boot",     name: "Old Boot",     value: 1,  zone: 0.34, speed: 0.8, rarity: 5 },
+    ],
+  },
+
+  RECIPES: [
+    { id: "stew",   name: "Emberroot Stew",  desc: "Heals you full and +3 ATK until dawn", need: { ember: 2, fish: 1 }, atk: 3 },
+    { id: "pie",    name: "Pumpkin Pie",      desc: "Heals you full and +25 max HP until dawn", need: { pump: 1, berry: 2 }, hp: 25 },
+    { id: "skewer", name: "Sunfish Skewer",   desc: "Heals you full and +15% speed until dawn", need: { sun: 1, fish: 1 }, spd: 0.15 },
+  ],
+
+  // ------------------------------------------------------------------
   // BOUNTIES — the endless mission loop that opens after Chapter Two.
   // The Crossroads beacon hands out one bounty at a time; claim it and
   // the next one follows. Progress rides the same counters as charters.

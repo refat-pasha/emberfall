@@ -53,6 +53,10 @@ const CHECKS = {
   "43-shore.png": { name: "south shore", minColors: 60, expect: ["green"] },
   "44-dusk-swarm.png": { name: "dusk swarm", minColors: 60, expect: ["green"] },
   "45-village-hud.png": { name: "village + big minimap", minColors: 60, expect: ["green"] },
+  "46-fishing.png": { name: "fishing minigame", minColors: 50, expect: ["green"] },
+  "47-cooking.png": { name: "campfire menu", minColors: 30, expect: ["dark"] },
+  "48-forage.png": { name: "berry bush", minColors: 60, expect: ["green"] },
+  "49-activity-hud.png": { name: "activity HUD", minColors: 60, expect: ["green"] },
 };
 
 function classify(r, g, b, stats) {

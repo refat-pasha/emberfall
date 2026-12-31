@@ -49,7 +49,7 @@ const Game = {
     this.player.dir = "down";
     this.player.seeds.dewleaf = 2; // Mira's starter gift: Dewleaf
     this.quest = { stage: 0, slimeKills: 0, bounty: null, bountyN: 0 };
-    this.stats = { kills: 0, deaths: 0, coinsEarned: 0, time: 0 };
+    this.stats = { kills: 0, deaths: 0, coinsEarned: 0, time: 0, fish: 0 };
     this.charter = { kills: {}, coins: {}, chests: {}, types: {}, harvest: 0, done: [] };
     this.clock = { day: 1, t: 0.05 };
     this._lastPhase = "day";
@@ -200,6 +200,12 @@ const Game = {
     p.duskShards = data.duskShards || 0;
     p.essence = data.essence || 0;
     p.seeds = data.seeds || { ember: 0, pump: 0, sun: 0 };
+    p.crops = data.crops || { dewleaf: 0, ember: 0, pump: 0, sun: 0 };
+    p.fish = data.fish || 0;
+    p.caught = data.caught || {};
+    p.berries = data.berries || 0;
+    p.meal = data.meal || null;
+    this.pickedBerries = data.pickedBerries || {};
     this.clock = { day: data.clockDay || 1, t: data.clockT ?? 0.05 };
     for (const f of data.farm || []) {
       const pl = (World.areas.overworld.farm || []).find((x2) => x2.id === f.id);
@@ -252,6 +258,8 @@ const Game = {
       temper: p.temper, attune: p.attune,
       duskShards: p.duskShards, essence: p.essence,
       seeds: p.seeds,
+      crops: p.crops, fish: p.fish, caught: p.caught, berries: p.berries,
+      meal: p.meal, pickedBerries: this.pickedBerries || {},
       clockDay: this.clock.day, clockT: this.clock.t,
       farm: (World.areas.overworld.farm || []).map((pl) => pl.crop ? { id: pl.id, type: pl.crop.type, daysLeft: pl.crop.daysLeft } : null).filter(Boolean),
       swordTier: p.swordTier, hasKey: p.hasKey, hasShard: p.hasShard,
@@ -491,6 +499,147 @@ const Game = {
     if (Input.pressed("ArrowUp", "KeyW")) { this.goals.sel = (this.goals.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
     if (Input.pressed("ArrowDown", "KeyS")) { this.goals.sel = (this.goals.sel + 1) % n; AudioSys.sfx.dialog(); }
     if (Input.pressed("Escape", "KeyG", "KeyB")) { this.goals = null; this.state = "play"; }
+  },
+
+  // ------------------------------------------------ fishing
+  // Cast: wait for the bite, then strike inside the zone. Rarer fish have
+  // a narrower window and a faster needle.
+  openFishing() {
+    if (this.state !== "play") return;
+    const table = Content.FISH[this.area.fish];
+    if (!table) { this.toast("Nothing bites here.", "#a8a090"); return; }
+    const total = table.reduce((a, f) => a + f.rarity, 0);
+    let r = Math.random() * total, sp = table[0];
+    for (const f of table) { r -= f.rarity; if (r <= 0) { sp = f; break; } }
+    this.fishing = {
+      phase: "wait", t: 0, wait: 0.6 + Math.random() * 1.0,
+      sp, zoneStart: 0, zoneW: sp.zone, pos: 0, dir: 1,
+    };
+    this.state = "fishing";
+    Input._justPressed.delete("KeyE");
+    AudioSys.sfx.roll();
+  },
+
+  updateFishing(dt) {
+    const f = this.fishing;
+    if (!f) { this.state = "play"; return; }
+    if (Input.pressed("Escape", "KeyQ")) { this.fishing = null; this.state = "play"; return; }
+    f.t += dt;
+    if (f.phase === "wait") {
+      if (f.t >= f.wait) {
+        f.phase = "bite"; f.t = 0;
+        f.zoneStart = 0.12 + Math.random() * (0.76 - f.zoneW);
+        f.pos = 0; f.dir = 1;
+        AudioSys.sfx.coin(); // the line goes taut
+      }
+      return;
+    }
+    // the needle sweeps — strike with Space/Enter/E
+    f.pos += f.dir * f.sp.speed * dt;
+    if (f.pos > 1) { f.pos = 1; f.dir = -1; }
+    if (f.pos < 0) { f.pos = 0; f.dir = 1; }
+    if (Input.pressed("Space", "Enter", "KeyE")) {
+      const inZone = f.pos >= f.zoneStart && f.pos <= f.zoneStart + f.zoneW;
+      this.fishing = null;
+      this.state = "play";
+      if (inZone) this.catchFish(f.sp);
+      else { this.toast("It slipped the hook.", "#a8a090"); AudioSys.sfx.dialog(); }
+      return;
+    }
+    if (f.t > 3.4) {
+      this.fishing = null;
+      this.state = "play";
+      this.toast("The line went slack.", "#a8a090");
+    }
+  },
+
+  catchFish(sp) {
+    const p = this.player;
+    p.coins += sp.value; this.stats.coinsEarned += sp.value;
+    p.caught[sp.id] = (p.caught[sp.id] || 0) + 1;
+    if (sp.id !== "boot") p.fish += 1;
+    this.stats.fish = (this.stats.fish || 0) + 1;
+    AudioSys.sfx.coin();
+    this.particles.burst(p.x, p.y - 12, "#9fe0ff", 12, 90);
+    if (sp.id === "boot") this.toast("You fished up an Old Boot. +1 coin, and a story.", "#a8a090");
+    else this.toast(`Caught a ${sp.name}! +${sp.value} coins, +1 in the creel.`, "#9fe0ff");
+    this.save();
+  },
+
+  // ------------------------------------------------ cooking (campfire)
+  openCooking() {
+    if (this.state !== "play") return;
+    this.cook = { sel: 0 };
+    this.state = "cook";
+    Input._justPressed.delete("KeyE");
+    AudioSys.sfx.dialog();
+  },
+
+  updateCooking(dt) {
+    const c = this.cook;
+    if (!c) { this.state = "play"; return; }
+    const n = Content.RECIPES.length;
+    if (Input.pressed("ArrowUp", "KeyW")) { c.sel = (c.sel - 1 + n) % n; AudioSys.sfx.dialog(); }
+    if (Input.pressed("ArrowDown", "KeyS")) { c.sel = (c.sel + 1) % n; AudioSys.sfx.dialog(); }
+    if (Input.pressed("Escape", "KeyQ", "KeyE")) { this.cook = null; this.state = "play"; return; }
+    if (Input.pressed("Enter", "Space")) this.cookRecipe(c.sel);
+  },
+
+  ingredientCount(kind) {
+    const p = this.player;
+    if (kind === "fish") return p.fish;
+    if (kind === "berry") return p.berries;
+    return p.crops[kind] || 0;
+  },
+
+  spendIngredient(kind, n) {
+    const p = this.player;
+    if (kind === "fish") p.fish -= n;
+    else if (kind === "berry") p.berries -= n;
+    else p.crops[kind] -= n;
+  },
+
+  cookRecipe(i) {
+    const r = Content.RECIPES[i];
+    if (!r) return;
+    for (const k of Object.keys(r.need))
+      if (this.ingredientCount(k) < r.need[k]) { this.toast("Missing ingredients.", "#c07868"); AudioSys.sfx.hurt(); return; }
+    for (const k of Object.keys(r.need)) this.spendIngredient(k, r.need[k]);
+    const p = this.player;
+    this.expireMeal();
+    p.meal = { id: r.id, name: r.name, atk: r.atk || 0, spd: r.spd || 0, hp: r.hp || 0 };
+    if (r.hp) { p.maxHp += r.hp; p.hp += r.hp; }
+    p.hp = p.maxHp; // a hot meal heals you full
+    AudioSys.sfx.levelup();
+    this.particles.levelBurst(p.x, p.y);
+    this.toast(`${r.name} cooked — ${r.desc}.`, "#ffe27a");
+    this.cook = null;
+    this.state = "play";
+    this.save();
+  },
+
+  expireMeal() {
+    const p = this.player;
+    if (!p || !p.meal) return false;
+    if (p.meal.hp) { p.maxHp -= p.meal.hp; p.hp = Math.min(p.hp, p.maxHp); }
+    p.meal = null;
+    return true;
+  },
+
+  // ------------------------------------------------ foraging
+  useBush(b) {
+    const key = `${this.areaId}:${b.tx}_${b.ty}`;
+    this.pickedBerries = this.pickedBerries || {};
+    if (this.pickedBerries[key]) { this.toast("Picked clean — it ripens with the dawn.", "#a8a090"); return; }
+    this.pickedBerries[key] = true;
+    const p = this.player;
+    const n = 2 + Math.floor(Math.random() * 2);
+    p.berries += n;
+    p.coins += 4; this.stats.coinsEarned += 4;
+    AudioSys.sfx.heart();
+    this.toast(`Foraged ${n} berries (+4c). They ripen again at dawn.`, "#7ac86a");
+    this.particles.burst(World.px(b.tx), World.px(b.ty) - 6, "#d8405a", 10, 80);
+    this.save();
   },
 
   openBag() {
@@ -807,6 +956,23 @@ const Game = {
       else if (claimable) shLabel = "E — Claim bounty";
       consider(World.px(this.area.shrine.tx), World.px(this.area.shrine.ty), shLabel, () => this.useShrine());
     }
+    // fishing: stand by any water tile
+    if (this.area.fish && this.area.waterTiles) {
+      let bestW = null, bestWD = 46;
+      for (const w of this.area.waterTiles) {
+        const wx = World.px(w.x), wy = World.px(w.y);
+        const d = Math.hypot(p.x - wx, p.y - wy);
+        if (d < bestWD) { bestWD = d; bestW = { x: wx, y: wy }; }
+      }
+      if (bestW) consider(bestW.x, bestW.y, "E — Fish", () => this.openFishing());
+    }
+    for (const b of this.area.berries || []) {
+      const key = `${this.areaId}:${b.tx}_${b.ty}`;
+      const picked = !!(this.pickedBerries || {})[key];
+      consider(World.px(b.tx), World.px(b.ty), picked ? "E — Picked" : "E — Forage", () => this.useBush(b));
+    }
+    for (const cf of this.area.campfires || [])
+      consider(World.px(cf.tx), World.px(cf.ty), "E — Cook", () => this.openCooking());
     for (const bc of this.area.beacons || []) {
       if ((this.flags.beacons || {})[this.areaId]) continue; // already burning
       const sealed = this.areaId === "frostmere" && !(this.charter.types.rimemaul > 0);
@@ -1366,6 +1532,10 @@ const Game = {
             this.toast(`Your ${CFG.CROPS[pl.crop.type].name} is ready to harvest!`, "#9fe86a");
         }
       }
+    // dawn burns off the meal buff; bushes ripen again
+    if (this.player && this.expireMeal())
+      this.toast("The meal's warmth fades with the night.", "#a8a090");
+    this.pickedBerries = {};
     // a new day is a natural autosave checkpoint
     if (this.state === "play") this.autoSaveNow(true);
   },
@@ -1439,6 +1609,8 @@ const Game = {
     this.player.coins += value;
     this.stats.coinsEarned += value;
     this.player.essence += 1; // Harvest Essence feeds the endless tracks
+    // a share of every harvest goes to the pot
+    this.player.crops[plot.crop.type] = (this.player.crops[plot.crop.type] || 0) + 1;
     this.charterHarvest();
     AudioSys.sfx.coin();
     AudioSys.sfx.heart();
@@ -1500,6 +1672,8 @@ const Game = {
       case "plant": this.updatePlant(dt); break;
       case "bag": this.updateBag(dt); break;
       case "goals": this.updateGoals(dt); break;
+      case "fishing": this.updateFishing(dt); break;
+      case "cook": this.updateCooking(dt); break;
     }
 
     // fade transitions
@@ -1701,7 +1875,7 @@ const Game = {
   draw() {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CFG.VIEW_W, CFG.VIEW_H);
-    if (this.state === "bag" || this.state === "goals") { this.drawWorld(ctx); return; }
+    if (this.state === "bag" || this.state === "goals" || this.state === "fishing" || this.state === "cook") { this.drawWorld(ctx); return; }
     if (this.state === "prologue" && this.prologue) {
       UI.prologueArt(ctx, this.prologue.page, this.time, this);
       return;
@@ -1724,6 +1898,8 @@ const Game = {
     if (this.state === "plant") UI.plantMenu(ctx, this);
     if (this.state === "bag") UI.bagMenu(ctx, this);
     if (this.state === "goals") UI.goalsMenu(ctx, this);
+    if (this.state === "fishing") UI.fishingPanel(ctx, this);
+    if (this.state === "cook") UI.cookMenu(ctx, this);
     if (this.state === "gameover") UI.gameOver(ctx, this);
 
     // fade
@@ -1806,6 +1982,13 @@ const Game = {
       draws.push({ y: World.px(c.ty), fn: () => snapEnt(() => Sprites.chest(ctx, c.tx * 32, c.ty * 32, c.open), c.tx * 32, c.ty * 32) });
     for (const bc of this.area.beacons || [])
       draws.push({ y: World.px(bc.ty), fn: () => Sprites.beaconFlame(ctx, World.px(bc.tx), World.px(bc.ty), this.time, !!(this.flags.beacons || {})[this.areaId]) });
+    for (const b of this.area.berries || []) {
+      const key = `${this.areaId}:${b.tx}_${b.ty}`;
+      const ripe = !(this.pickedBerries || {})[key];
+      draws.push({ y: World.px(b.ty), fn: () => Sprites.bushBerries(ctx, b.tx * 32, b.ty * 32, this.time, ripe) });
+    }
+    for (const cf of this.area.campfires || [])
+      draws.push({ y: World.px(cf.ty), fn: () => Sprites.campFlame(ctx, cf.tx * 32, cf.ty * 32, this.time) });
     for (const pl of this.area.farm || [])
       if (pl.crop) draws.push({ y: World.px(pl.ty), fn: () => snapEnt(() => Sprites.crop(ctx, pl, this.plotStage(pl), this.time), World.px(pl.tx), World.px(pl.ty)) });
     // fences, signposts & tree canopies — Y-sorted so you walk behind them

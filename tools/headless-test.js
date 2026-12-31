@@ -1363,6 +1363,111 @@ ok(bfsConnected(World.areas.moor, Game, 21, 4, 52, 33), "moor: the far mire hoar
 ok(bfsConnected(World.areas.cinderfall, Game, 19, 4, 49, 34), "cinderfall: the caldera hoard is reachable");
 ok(bfsConnected(World.areas.frostmere, Game, 20, 4, 51, 40), "frostmere: the far ice hoard is reachable");
 
+section("activities: fishing, cooking, foraging");
+Game.startNew();
+Game.enterArea("overworld", "start");
+// ---- fishing ----
+Game.player.x = World.px(39); Game.player.y = World.px(19); // beside the pond
+const fishSit = Game.nearestInteractable();
+ok(fishSit && fishSit.label.includes("Fish"), "standing by water offers a cast");
+fishSit.act();
+ok(Game.state === "fishing" && !!Game.fishing, "the line is cast");
+Game.fishing.sp = Content.FISH.valley[0]; // deterministic bluegill
+Game.fishing.wait = 0;
+frames(2);
+ok(Game.fishing.phase === "bite", "the bite comes");
+Game.fishing.pos = Game.fishing.zoneStart + Game.fishing.zoneW / 2;
+press("Space"); frames(1); release("Space");
+ok(Game.state === "play", "the cast resolves back to play");
+ok(Game.player.fish === 1, "striking in the zone lands a fish in the creel");
+ok(Game.player.caught.bluegill === 1 && Game.stats.fish === 1, "the catch is logged by species");
+ok(Game.player.coins >= 8, "the catch pays its coin value");
+// a mistimed strike loses the fish
+const fishBefore = Game.player.fish;
+Game.openFishing();
+Game.fishing.sp = Content.FISH.valley[0];
+Game.fishing.wait = 0; frames(2);
+Game.fishing.zoneStart = 0.7; Game.fishing.pos = 0.05;
+press("Space"); frames(1); release("Space");
+ok(Game.player.fish === fishBefore, "a mistimed strike catches nothing");
+// boots do not count as fish
+const boot = Content.FISH.valley.find((f) => f.id === "boot");
+Game.catchFish(boot);
+ok(Game.player.fish === fishBefore, "fishing up a boot adds no fish");
+// no water, no fishing
+Game.enterArea("cavern", "fromOverworld");
+Game.openFishing();
+ok(Game.state === "play" && !Game.fishing, "the cavern offers no fishing");
+// ---- cooking ----
+Game.enterArea("overworld", "start");
+Game.player.crops.ember = 2; Game.player.fish = 1;
+Game.player.hp = Math.max(1, Game.player.maxHp - 40);
+Game.player.x = World.px(16); Game.player.y = World.px(37); // below the campfire
+const cookSit = Game.nearestInteractable();
+ok(cookSit && cookSit.label.includes("Cook"), "the campfire offers cooking");
+cookSit.act();
+ok(Game.state === "cook", "the camp menu opens");
+const dmgPlain = Game.player.dmg;
+press("Enter"); frames(1); release("Enter");
+ok(Game.player.meal && Game.player.meal.id === "stew", "Emberroot Stew cooks");
+ok((Game.player.crops.ember || 0) === 0 && Game.player.fish === 0, "ingredients are spent");
+ok(Game.player.hp === Game.player.maxHp, "a hot meal heals you full");
+ok(Game.player.dmg === dmgPlain + 3, "the stew adds +3 ATK");
+// dawn burns the buff off
+Game.onNewDay();
+ok(!Game.player.meal && Game.player.dmg === dmgPlain, "the meal buff fades at dawn");
+// max-HP meal and its expiry
+Game.player.crops.pump = 1; Game.player.berries = 2;
+const maxBefore = Game.player.maxHp;
+Game.cookRecipe(1);
+ok(Game.player.meal && Game.player.meal.hp === 25 && Game.player.maxHp === maxBefore + 25, "Pumpkin Pie raises max HP until dawn");
+Game.onNewDay();
+ok(Game.player.maxHp === maxBefore, "the max-HP buff returns at dawn");
+// missing ingredients are refused
+Game.player.crops.sun = 0; Game.player.fish = 0;
+const mealsBefore = Game.player.meal;
+Game.cookRecipe(2);
+ok(Game.player.meal === mealsBefore, "cooking without ingredients is refused");
+// ---- foraging ----
+const bush = World.areas.overworld.berries[0];
+ok(!!bush && !!World.areas.overworld.berries.length, "berry bushes dot the valley");
+Game.player.x = World.px(bush.tx); Game.player.y = World.px(bush.ty + 1);
+const berrySit = Game.nearestInteractable();
+ok(berrySit && berrySit.label.includes("Forage"), "a ripe bush offers foraging");
+const berriesBefore = Game.player.berries;
+berrySit.act();
+ok(Game.player.berries > berriesBefore, "foraging gathers berries");
+ok(!!Game.pickedBerries[`overworld:${bush.tx}_${bush.ty}`], "the bush is marked picked");
+const berrySit2 = Game.nearestInteractable();
+ok(berrySit2 && berrySit2.label.includes("Picked"), "the picked bush shows its state");
+const berriesAfterPick = Game.player.berries;
+Game.useBush(bush);
+ok(Game.player.berries === berriesAfterPick, "a picked bush gives nothing twice");
+Game.onNewDay();
+ok(!Game.pickedBerries[`overworld:${bush.tx}_${bush.ty}`], "bushes ripen again at dawn");
+// ---- harvests feed the pot ----
+const plot0 = Game.area.farm && Game.area.farm[0];
+ok(!!plot0, "the garden plot exists");
+plot0.crop = { type: "ember", daysLeft: 0 };
+const emberBefore = Game.player.crops.ember || 0;
+Game.harvest(plot0);
+ok((Game.player.crops.ember || 0) === emberBefore + 1, "harvesting keeps a share for cooking");
+// ---- persistence ----
+Game.player.fish = 3; Game.player.berries = 2; Game.player.crops.pump = 4; Game.player.caught = { carp: 2 };
+Game.player.meal = { id: "stew", atk: 3, spd: 0, hp: 0 };
+Game.save();
+Game.continueGame();
+ok(Game.player.fish === 3 && Game.player.berries === 2 && Game.player.crops.pump === 4 && Game.player.caught.carp === 2, "creel, produce and berry stores persist");
+ok(Game.player.meal && Game.player.meal.id === "stew", "the dawn meal persists");
+// ---- panels render ----
+Game.state = "fishing"; Game.fishing = { phase: "bite", sp: Content.FISH.valley[0], zoneStart: 0.4, zoneW: 0.2, pos: 0.5, t: 0, dir: 1 };
+UI.fishingPanel(fakeCtx(), Game);
+Game.state = "cook"; Game.cook = { sel: 0 };
+UI.cookMenu(fakeCtx(), Game);
+UI.hud(fakeCtx(), Game, 0);
+ok(true, "the fishing panel, campfire menu and HUD render");
+Game.state = "play"; Game.fishing = null; Game.cook = null;
+
 // ---------- summary ----------
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

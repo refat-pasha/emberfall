@@ -199,6 +199,45 @@
       const freeplay = Game.quest.stage === 8 && !!Game.quest.bounty;
       const bountyLabel = Game.questText();
 
+      // ---- activities: fish, cook, forage ----
+      Game.enterArea("overworld", "start");
+      Game.player.x = World.px(39); Game.player.y = World.px(19);
+      step(2);
+      const fishSit2 = Game.nearestInteractable();
+      const canFish = fishSit2 && fishSit2.label.includes("Fish");
+      if (fishSit2) fishSit2.act();
+      step(2);
+      const cast = Game.state === "fishing";
+      if (Game.fishing) { Game.fishing.sp = Content.FISH.valley[0]; Game.fishing.wait = 0; }
+      step(3); // bite arrives, panel renders
+      let fishCaught = 0;
+      if (Game.fishing) {
+        Game.fishing.pos = Game.fishing.zoneStart + Game.fishing.zoneW / 2;
+        Input._justPressed.add("Space"); step(2);
+        fishCaught = Game.player.fish;
+      }
+      // cook
+      Game.player.crops.ember = 2; Game.player.fish = 1;
+      Game.player.x = World.px(16); Game.player.y = World.px(37);
+      step(2);
+      const cookSit2 = Game.nearestInteractable();
+      const canCook = cookSit2 && cookSit2.label.includes("Cook");
+      if (cookSit2) cookSit2.act();
+      step(2);
+      const cookOpen = Game.state === "cook";
+      if (Game.state === "cook") { Input._justPressed.add("Enter"); step(2); }
+      const meal = Game.player.meal && Game.player.meal.id;
+      // forage
+      const bush2 = World.areas.overworld.berries[0];
+      Game.player.x = World.px(bush2.tx); Game.player.y = World.px(bush2.ty + 1);
+      step(2);
+      const berrySit3 = Game.nearestInteractable();
+      const canForage = berrySit3 && berrySit3.label.includes("Forage");
+      if (berrySit3) berrySit3.act();
+      step(2);
+      const berries = Game.player.berries;
+      const activities = { canFish, cast, fishCaught, canCook, cookOpen, meal, canForage, berries };
+
       finish("complete", {
         state: Game.state,
         stage: Game.quest.stage,
@@ -212,6 +251,7 @@
         chapter2: {
           shardPrompt, chapterTwo, cinderPrompt, cinderLit, frostSealed, frostLit, lastWatch, freeplay, bountyLabel,
         },
+        activities,
       });
     } catch (e) {
       finish("exception", { error: String(e && e.stack ? e.stack : e) });
