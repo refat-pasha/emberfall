@@ -112,7 +112,7 @@ release("KeyA");
 section("camera");
 Game.player.x = World.px(50); Game.player.y = World.px(30);
 frames(30);
-const camMaxX = 64 * 32 - CFG.VIEW_W;
+const camMaxX = World.areas.overworld.w * 32 - CFG.VIEW_W;
 ok(Math.abs(Game.camera.x - Math.min(camMaxX, World.px(50) - CFG.VIEW_W / 2)) < 60, "camera follows player (clamped)");
 ok(Game.camera.x <= camMaxX + 1, "camera clamped to map bounds");
 
@@ -740,7 +740,7 @@ ok(CFG.CROPS.dewleaf && CFG.CROPS.dewleaf.days === 1, "Dewleaf starter crop regi
 section("Dusk-Crawlers & the Alpha");
 Game.startNew();
 const crawlers = Game.enemies.filter((e) => e.type === "crawler" && !e.dead);
-ok(crawlers.length === 4, "four Dusk-Crawlers hold the north edge");
+ok(crawlers.length === 9, "nine Dusk-Crawlers hold the north edge, the highlands and the shore");
 const alphaE = Game.enemies.find((e) => e.type === "alpha" && !e.dead);
 ok(!!alphaE, "the Alpha Crawler lurks past the north signpost");
 ok(alphaE.y < World.px(16), "Alpha posted just north of the signpost");
@@ -905,7 +905,7 @@ ok(Game.player.y < World.px(16), "walking north through the corridor reaches the
 
 section("Duskmoor Marsh — the second level");
 Game.startNew();
-ok(World.areas.moor && World.areas.moor.w === 44, "the moor area is built");
+ok(World.areas.moor && World.areas.moor.w === 60 && World.areas.moor.h === 48, "the moor area is built (60x48)");
 ok(Content.LEVELS.some((l) => l.name.includes("Duskmoor") && l.status === "live"), "Duskmoor registered as a live Roads Beyond sector");
 // portal on the south trail
 ok(!World.isSolid(Game.area, 28, 46, Game), "the moor portal tile is walkable");
@@ -917,9 +917,9 @@ Game.player.x = World.px(28); Game.player.y = World.px(46);
 frames(130); // grace + commit + fade
 ok(Game.areaId === "moor", "stepping on the portal enters the moor");
 ok(Game.player.x === World.px(21) && Game.player.y === World.px(4), "spawned at the moor's entry glade");
-ok(Game.enemies.filter((e) => e.type === "bogling").length === 8, "eight boglings haunt the moor");
-ok(Game.enemies.filter((e) => e.type === "stalker").length === 4, "four marsh stalkers lurk");
-ok(Game.enemies.filter((e) => e.type === "brute").length === 3, "three moor brutes patrol");
+ok(Game.enemies.filter((e) => e.type === "bogling").length === 12, "twelve boglings haunt the moor");
+ok(Game.enemies.filter((e) => e.type === "stalker").length === 6, "six marsh stalkers lurk");
+ok(Game.enemies.filter((e) => e.type === "brute").length === 5, "five moor brutes patrol");
 // moor connectivity: entry -> each gear chest
 ok(bfsConnected(Game.area, Game, 21, 4, 24, 13), "moor: the Yew Bow chest is reachable (adjacent)");
 ok(bfsConnected(Game.area, Game, 21, 4, 23, 33), "moor: the Moor Iron Mail chest is reachable (adjacent)");
@@ -1045,8 +1045,8 @@ ok(Game.pickups.filter((p) => p.type === "coin").length >= 14, "vault hoard spil
 
 section("new terrains: ash, snow and ice");
 Game.startNew();
-ok(World.areas.cinderfall && World.areas.cinderfall.w === 40, "cinderfall pass is built");
-ok(World.areas.frostmere && World.areas.frostmere.w === 42, "frostmere hollow is built");
+ok(World.areas.cinderfall && World.areas.cinderfall.w === 56 && World.areas.cinderfall.h === 44, "cinderfall pass is built (56x44)");
+ok(World.areas.frostmere && World.areas.frostmere.w === 58 && World.areas.frostmere.h === 46, "frostmere hollow is built (58x46)");
 // lava / basalt / crystals / frost rock are solid
 ok(World.isSolid(World.areas.cinderfall, 9, 7, Game), "lava pools are solid");
 ok(World.isSolid(World.areas.cinderfall, 5, 5, Game), "basalt spines are solid");
@@ -1108,10 +1108,10 @@ Game.player.x = World.px(2); Game.player.y = World.px(29);
 frames(130);
 ok(Game.areaId === "cinderfall", "stepping on the west portal enters cinderfall");
 ok(Game.player.x === World.px(19) && Game.player.y === World.px(4), "spawned at the pass mouth");
-ok(Game.enemies.filter((e) => e.type === "cinderling").length === 4, "four cinderlings roam the pass");
-ok(Game.enemies.filter((e) => e.type === "hound").length === 2, "two cinder hounds patrol");
-ok(Game.enemies.filter((e) => e.type === "flamecaller").length === 2, "two flamecallers lurk");
-ok(Game.area.chests.length === 3, "the pass holds three caches");
+ok(Game.enemies.filter((e) => e.type === "cinderling").length === 7, "seven cinderlings roam the pass");
+ok(Game.enemies.filter((e) => e.type === "hound").length === 4, "four cinder hounds patrol");
+ok(Game.enemies.filter((e) => e.type === "flamecaller").length === 3, "three flamecallers lurk");
+ok(Game.area.chests.length === 4, "the pass holds four caches");
 ok(!!Game.area.lavaTiles.length && !!Game.area.crystalTiles.length, "lava and crystals registered for the glow pass");
 // the Ash Wand cache
 Game.player.x = World.px(8); Game.player.y = World.px(27);
@@ -1127,11 +1127,11 @@ ok(Game.areaId === "overworld", "the pass gate returns to the valley");
 Game.player.x = World.px(32); Game.player.y = World.px(4);
 frames(130);
 ok(Game.areaId === "frostmere", "stepping on the frost portal enters frostmere");
-ok(Game.enemies.filter((e) => e.type === "frostling").length === 4, "four frostlings wander the hollow");
-ok(Game.enemies.filter((e) => e.type === "rimehound").length === 2, "two rime hounds hunt");
-ok(Game.enemies.filter((e) => e.type === "iceweaver").length === 2, "two iceweavers drift");
+ok(Game.enemies.filter((e) => e.type === "frostling").length === 7, "seven frostlings wander the hollow");
+ok(Game.enemies.filter((e) => e.type === "rimehound").length === 4, "four rime hounds hunt");
+ok(Game.enemies.filter((e) => e.type === "iceweaver").length === 3, "three iceweavers drift");
 ok(Game.enemies.filter((e) => e.type === "rimemaul").length === 1, "the Rimemaul guards the deep");
-ok(Game.area.chests.length === 3, "the hollow holds three caches");
+ok(Game.area.chests.length === 4, "the hollow holds four caches");
 ok(CFG.ENEMIES.hound.ai === "lunge" && CFG.ENEMIES.flamecaller.ai === "ranged" && CFG.ENEMIES.frostling.ai === "hop", "new enemies declare AI tags");
 ok(CFG.ENEMIES.rimemaul.ai === "brute", "the Rimemaul uses brute melee");
 
@@ -1334,6 +1334,34 @@ Game.save();
 Game.continueGame();
 ok(Game.flags.beacons.cinderfall === true && Game.flags.beacons.frostmere === true, "lit beacons persist");
 ok(Game.quest.stage === 8 && Game.quest.bounty && Game.quest.bounty.key === "cinder", "bounty state persists");
+
+section("a bigger world: new regions and the dusk swarm");
+Game.startNew();
+const ow = World.areas.overworld;
+ok(ow.w === 96 && ow.h === 64, "the valley doubled in size (96x64)");
+ok(ow.map[7][86] === "c" && ow.chestLoot["86_7"], "the highland overlook cache exists");
+ok(ow.map[26][66] === "c" && ow.chestLoot["66_26"], "the wildwood cache exists");
+ok(ow.map[45][45] === "c" && ow.chestLoot["45_45"], "the shore camp stash exists");
+// the new lands are reachable on foot
+ok(bfsConnected(ow, Game, 14, 30, 86, 8), "overworld: the highland overlook is reachable on foot");
+ok(bfsConnected(ow, Game, 14, 30, 45, 44), "overworld: the shore camp is reachable on foot");
+ok(bfsConnected(ow, Game, 14, 30, 74, 18), "overworld: the wildwood is reachable on foot");
+// the trail network connects the regions
+ok(ow.map[31][80] === "-", "the eastern boardwalk exists");
+ok(ow.map[53][60] === "-", "the shore road exists");
+// more enemies than ever, including the dusk swarm
+const allOw = Game.enemies.length;
+ok(allOw >= 40, "the enlarged valley fields 40+ monsters (" + allOw + ")");
+const swarms = Game.enemies.filter((e) => e.type === "duskling");
+ok(swarms.length >= 7, "duskling packs swarm the highlands and the shore (" + swarms.length + ")");
+ok(CFG.ENEMIES.duskling.hp === 16 && CFG.ENEMIES.duskling.speed > 100, "duskling is a fast, fragile swarm");
+// the far mire / caldera / far ice caches
+ok(World.areas.moor.chestLoot["53_33"], "the far mire holds a hoard");
+ok(World.areas.cinderfall.chestLoot["50_34"], "the caldera holds a hoard");
+ok(World.areas.frostmere.chestLoot["52_40"], "the far ice holds a hoard");
+ok(bfsConnected(World.areas.moor, Game, 21, 4, 52, 33), "moor: the far mire hoard is reachable");
+ok(bfsConnected(World.areas.cinderfall, Game, 19, 4, 49, 34), "cinderfall: the caldera hoard is reachable");
+ok(bfsConnected(World.areas.frostmere, Game, 20, 4, 51, 40), "frostmere: the far ice hoard is reachable");
 
 // ---------- summary ----------
 console.log(`\n${passed} passed, ${failed} failed`);

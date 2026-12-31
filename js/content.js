@@ -282,6 +282,7 @@ const Content = {
     skeleton: { chapter: 1, hp: 44,  dmg: 10, speed: 92,   xp: 16,  coins: [2, 4], aggro: 260, r: 14, duskChance: 0.22, ai: "lunge" },
     wisp:     { chapter: 1, hp: 26,  dmg: 9,  speed: 78,   xp: 14,  coins: [3, 5], aggro: 300, r: 11, duskChance: 0.25,
                 boltSpeed: 195, fireCD: 2.1, keepDist: 175, ai: "ranged" },
+    duskling: { chapter: 1, hp: 16,  dmg: 5,  speed: 108, xp: 6,   coins: [1, 2], aggro: 260, r: 10, duskChance: 0.15, ai: "hop" },
     golem:    { chapter: 5, hp: 340, dmg: 16, speed: 52,   xp: 150, coins: [0, 0], aggro: 9999, r: 26, duskChance: 1, duskCount: 4,
                 slamR: 98, slamDmg: 16, rockDmg: 12, ai: "boss" },
     // Roads Beyond: Duskmoor Marsh — richer loot, drops gear

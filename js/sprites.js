@@ -1830,6 +1830,41 @@ const Sprites = {
     this.enemyHp(ctx, e, x, y - 50 + bob);
   },
 
+  // ---------------- the dusk swarm ----------------
+  duskling(ctx, e, t) {
+    // small, fast dusk-slime that hunts in packs
+    const { x, y } = e;
+    const hop = e.hopPhase || 0;
+    const squash = e.hopping ? 1 + Math.sin(hop * Math.PI) * 0.28 : 1 + Math.sin(t * 5 + e.seed * 7) * 0.08;
+    const lift = e.hopping ? Math.sin(hop * Math.PI) * 7 : 0;
+    this.shadow(ctx, x, y, 8 * (1 / squash));
+    const w = 11 * squash, h = 10 * (2 - squash);
+    ctx.fillStyle = e.hurtT > 0 ? "#ffffff" : "#4a3468";
+    ctx.beginPath();
+    ctx.ellipse(x, y - h / 2 - lift, w, h / 2 + 2, 0, 0, 7);
+    ctx.fill();
+    // dusk wisps off the back
+    ctx.fillStyle = "rgba(190,150,255,0.5)";
+    ctx.beginPath(); ctx.arc(x - 3, y - h - lift, 1.8, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 3, y - h * 0.8 - lift, 1.3, 0, 7); ctx.fill();
+    // antennae
+    ctx.strokeStyle = "#8a6ad8";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 2, y - h - lift + 1); ctx.lineTo(x - 5, y - h - lift - 4);
+    ctx.moveTo(x + 2, y - h - lift + 1); ctx.lineTo(x + 5, y - h - lift - 4);
+    ctx.stroke();
+    // eyes
+    const dx = e.faceX || 0;
+    ctx.fillStyle = "#e0c8ff";
+    ctx.beginPath(); ctx.arc(x - 3 + dx * 2, y - h * 0.6 - lift, 2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 3 + dx * 2, y - h * 0.6 - lift, 2, 0, 7); ctx.fill();
+    ctx.fillStyle = "#1a1028";
+    ctx.beginPath(); ctx.arc(x - 3 + dx * 2.5, y - h * 0.6 - lift, 0.9, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 3 + dx * 2.5, y - h * 0.6 - lift, 0.9, 0, 7); ctx.fill();
+    this.enemyHp(ctx, e, x, y - h - lift - 7);
+  },
+
   // ---------------- cinderfall enemies ----------------
   cinderling(ctx, e, t) {
     // Molten hop-slime: cracked igneous shell, glowing core

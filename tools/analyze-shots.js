@@ -49,6 +49,10 @@ const CHECKS = {
   "39-bounty-tracker.png": { name: "bounty tracker", minColors: 40, expect: ["bright"] },
   "40-live-pages.png": { name: "live site title", minColors: 40, expect: ["dark", "orange"] },
   "41-live-playing.png": { name: "live site playfield", minColors: 40, expect: ["green"] },
+  "42-highlands.png": { name: "ashen highlands", minColors: 60, expect: ["green"] },
+  "43-shore.png": { name: "south shore", minColors: 60, expect: ["green"] },
+  "44-dusk-swarm.png": { name: "dusk swarm", minColors: 60, expect: ["green"] },
+  "45-village-hud.png": { name: "village + big minimap", minColors: 60, expect: ["green"] },
 };
 
 function classify(r, g, b, stats) {

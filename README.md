@@ -240,6 +240,9 @@ more halls and guards, and — behind an ember-sealed gate east of the boss aren
 - Real-time sword combat: swing arcs with auto-face aim assist, knockback, damage numbers, screen shake, hit sparks
 - **Ranged combat**: bows (fast arrows) and wands (heavy bolts) fire along your facing — with their own projectile sprites, trails and night-time glow
 - **Backpack & gear system**: weapons in three families (sword/bow/wand) with tier ladders, armor with flat damage reduction, drops from moor vermin, gear chests, and starter gear at the forge — all saved
+- **A doubled valley**: the overworld grew 64⨯48 → **96⨯64** with two new regions — the **Ashen Highlands** (boulder fields, a tarn, wildwood) east and the **Long Shore** (a reed-lined lake road) south, each with new trails, signposts and caches
+- **More enemies everywhere**: 44 monsters now roam the valley (up from 18) and every biome fields more — 12 boglings / 6 stalkers / 5 brutes in the moor, 7 cinderlings / 4 hounds / 3 flamecallers in the pass, 7 frostlings / 4 rime hounds / 3 iceweavers in the hollow
+- **Duskling swarm**: a new fast, fragile enemy that hunts in packs across the highlands and the shore
 - **A second level — Duskmoor Marsh**: teal portal on the south trail, new marsh terrain (bog pools, mud, reeds), three new enemies with richer coin/XP tables and gear drops
 - **New terrains with real mechanics**: volcanic ash (62% speed), deep snow (86% speed), slick ice (momentum carries you), lava & basalt (solid, night-glowing), ember crystals (light sources)
 - **Two more levels**: Cinderfall Pass (west road — ash flats, lava, cinder hounds, Ash Wand cache) and Frostmere Hollow (frozen gate north — snow, an ice lake, the Rimemaul elite)
@@ -290,7 +293,7 @@ shots/              screenshots taken by tools/shots.js
 ## Testing
 
 ```bash
-node tools/headless-test.js        # 395 game-logic assertions, no browser needed
+node tools/headless-test.js        # 413 game-logic assertions, no browser needed
 node tools/serve.js &               # then open http://127.0.0.1:8137/index.html?smoke=1
 NODE_PATH=$(npm root -g) node tools/shots.js       # needs playwright
 NODE_PATH=$(npm root -g) node tools/analyze-shots.js
